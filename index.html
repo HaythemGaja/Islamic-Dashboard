@@ -701,7 +701,7 @@ const INSPIRATIONS=[
 let todayHijri={day:null,month:null,year:null};
 async function fetchTodayHijri(){
     try {
-        const res=await fetch(`https://api.aladhan.com/v1/gToH?date=${CD}-${CM+1}-${CY}`);
+        const res=await fetch(`https://api.aladhan.com/v1/gToH?date=${String(CD).padStart(2,'0')}-${String(CM+1).padStart(2,'0')}-${CY}`);
         const json=await res.json();
         if(json.code===200) {
             todayHijri.day=parseInt(json.data.hijri.day);
@@ -727,7 +727,7 @@ function applyTheme(th){
 function toggleTheme(){
     const next=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
     applyTheme(next); S.theme=next;
-    localStorage.setItem('islamic_dashboard_settings',JSON.stringify(S));
+    safeSetItem('islamic_dashboard_settings',JSON.stringify(S));
 }
 
 function hexToRgb(hex){
@@ -756,6 +756,10 @@ function safeParseArray(raw){
     const v=safeParse(raw,[]);
     return Array.isArray(v)?v.filter(f=>f&&typeof f==='object'):[];
 }
+
+function safeGetItem(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+
+function safeSetItem(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 
 function clearInlineColors(){
     const vars=['--bg','--bg-2','--bg-3','--surface','--surface-2','--gold','--gold-light','--emerald','--em-light','--em-glow','--text','--text-2','--text-3','--border','--border-sub'];
@@ -825,7 +829,7 @@ function initTabs(){
 function switchTab(id) { document.querySelector(`.nav-btn[data-target="${id}"]`)?.click(); }
 
 function loadSettings(){
-    const s=localStorage.getItem('islamic_dashboard_settings');
+    const s=safeGetItem('islamic_dashboard_settings');
     if(s){
         const parsed=safeParse(s,null);
         if(parsed&&typeof parsed==='object'){
@@ -845,7 +849,7 @@ function saveSettings(){
     if($('calendar-type-select')) $('calendar-type-select').value=S.calendarType;
     S.usePopup=$('use-popup-window').checked; S.keepActive=$('keep-active-bg').checked;
     S.playAdhan=$('play-adhan-sound')?.checked||false;
-    localStorage.setItem('islamic_dashboard_settings',JSON.stringify(S));
+    safeSetItem('islamic_dashboard_settings',JSON.stringify(S));
     
     const btn=$('btn-save-settings'),orig=btn.innerHTML;
     btn.innerHTML=`Saved`; btn.style.background='linear-gradient(135deg,#1a6644,#2aad7e)';
@@ -861,12 +865,14 @@ function syncUI(){
     $('use-popup-window').checked=S.usePopup; $('keep-active-bg').checked=S.keepActive;
     if($('play-adhan-sound')) $('play-adhan-sound').checked=S.playAdhan||false;
     updateNotifStatusUI(); applyTheme(S.theme||'dark'); syncCalPills();
+    if(S.method){ const msel=$('method-select'); if(msel) for(let i=0;i<msel.options.length;i++){ if(String(msel.options[i].value)===String(S.method)){ msel.selectedIndex=i; break; } } }
+    if(S.calendarType){ const cts=$('calendar-type-select'); if(cts) for(let i=0;i<cts.options.length;i++){ if(cts.options[i].value===S.calendarType){ cts.selectedIndex=i; break; } } }
     const ms=$('method-select');
     if(ms&&ms.selectedIndex>=0 && $('method-footer')) $('method-footer').textContent=`Method: ${ms.options[ms.selectedIndex].text} · Data: aladhan.com`;
 }
 
 function loadFavs(){
-    const favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    const favs=safeParseArray(safeGetItem('islamic_dashboard_favorites')||'[]');
     ['favorites-select','top-favorites-select','monthly-favorites-select'].forEach(id=>{
         const sel=$(id); if(!sel) return;
         sel.innerHTML=`<option value="">${id==='favorites-select'?'Select saved location…':'Quick load…'}</option>`;
@@ -880,24 +886,24 @@ function loadFavs(){
 function saveFav(){
     const country=$('country-select').value, city=$('city-input').value;
     if(!country||!city){alert('Please set a location first.');return;}
-    let favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    let favs=safeParseArray(safeGetItem('islamic_dashboard_favorites')||'[]');
     const idx=favs.findIndex(f=>f.city===city&&f.country===country);
     const fav={country,state:$('state-select').value,city,method:$('method-select').value,calendarType:$('calendar-type-select').value};
     if(idx>=0) favs[idx]=fav; else favs.push(fav);
-    localStorage.setItem('islamic_dashboard_favorites',JSON.stringify(favs));
+    safeSetItem('islamic_dashboard_favorites',JSON.stringify(favs));
     loadFavs();
 }
 
 function delFav(){
     const sel=$('favorites-select'); if(!sel.value||!confirm('Delete this favorite?')) return;
-    let favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
-    favs.splice(sel.value,1); localStorage.setItem('islamic_dashboard_favorites',JSON.stringify(favs));
+    let favs=safeParseArray(safeGetItem('islamic_dashboard_favorites')||'[]');
+    favs.splice(sel.value,1); safeSetItem('islamic_dashboard_favorites',JSON.stringify(favs));
     loadFavs(); sel.value='';
 }
 
 async function applyFav(idx){
     if(idx===''||idx===null||idx===undefined) return;
-    const favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    const favs=safeParseArray(safeGetItem('islamic_dashboard_favorites')||'[]');
     const fav=favs[idx]; if(!fav) return;
     await populateLoc(fav.country,fav.state,fav.city);
     $('method-select').value=fav.method||'2'; $('calendar-type-select').value=fav.calendarType||'gregorian';
@@ -919,8 +925,9 @@ async function firstTime(){
 }
 
 async function populateLoc(country,state,city){
-    const cSel=$('country-select');
-    for(let i=0;i<cSel.options.length;i++) if(cSel.options[i].value===country){cSel.selectedIndex=i;break;}
+    const cSel=$('country-select'); let cMatched=false;
+    for(let i=0;i<cSel.options.length;i++) if(cSel.options[i].value===country){cSel.selectedIndex=i;cMatched=true;break;}
+    if(!cMatched&&country) for(let i=0;i<cSel.options.length;i++){ const v=cSel.options[i].value; if(v&&(country.includes(v)||v.includes(country))){cSel.selectedIndex=i;break;} }
     const def=CM_DEF[country]; if(def) $('method-select').value=def;
     await loadStates(state,city,true); $('city-input').value=city;
 }
@@ -951,19 +958,20 @@ function updateTicker(){
 function fmtT(ts){
     if(!ts) return"--:--";
     const[h,m]=ts.split(' ')[0].split(':').map(Number);
+    if(Number.isNaN(h)||Number.isNaN(m)||h<0||h>23||m<0||m>59) return"--:--";
     const suf=h>=12?'PM':'AM', h12=h%12||12;
     return `${h12}:${String(m).padStart(2,'0')} <span class="ampm">${suf}</span>`;
 }
 
 function loadDayPrefs(){
-    const saved=localStorage.getItem('islamic_dashboard_day_range');
+    const saved=safeGetItem('islamic_dashboard_day_range');
     if(saved){const p=safeParse(saved,null);if(p)return{startDay:p.startDay||CD,endDay:p.endDay||32};}
     return{startDay:CD,endDay:32};
 }
 
 function saveDayPrefs(){
     const sd=$('start-day-select').value, ed=$('end-day-select').value;
-    localStorage.setItem('islamic_dashboard_day_range',JSON.stringify({startDay:parseInt(sd),endDay:parseInt(ed)}));
+    safeSetItem('islamic_dashboard_day_range',JSON.stringify({startDay:parseInt(sd),endDay:parseInt(ed)}));
 }
 
 function populateDays(){
@@ -990,7 +998,7 @@ function updateMonthYear(){
     else{defaultMonth=todayHijri.month||Math.max(1,Math.round(((CY-622)*12.3683+(CM+1))%12)||12);defaultYear=todayHijri.year||Math.round((CY+(CM/12)-622)*1.0307);}
     const yearBase=defaultYear;
     for(let y=yearBase-5;y<=yearBase+12;y++){const o=document.createElement('option');o.value=y;o.textContent=y;ySel.appendChild(o);}
-    mSel.value=pM||defaultMonth; ySel.value=pY||defaultYear;
+    mSel.value=pM||defaultMonth; const yNum=parseInt(pY); ySel.value=(yNum>=yearBase-5&&yNum<=yearBase+12)?pY:defaultYear;
     const mName=names[parseInt(mSel.value)-1]||''; $('monthly-title').textContent=`${mName} ${ySel.value}`;
     if($('th-date')) $('th-date').textContent=type==='gregorian'?'Date / التاريخ':'Hijri Date / التاريخ الهجري';
 }
@@ -1033,9 +1041,9 @@ async function fetchDaily(){
     try{
         const ctrl=new AbortController(); const toId=setTimeout(()=>ctrl.abort(),12000);
         let res; try{ res=await fetch(url,{signal:ctrl.signal}); }finally{ clearTimeout(toId); }
-        json=await res.json(); if(json.code!==200)throw 0; localStorage.setItem(cacheKey,JSON.stringify(json));
+        json=await res.json(); if(json.code!==200)throw 0; safeSetItem(cacheKey,JSON.stringify(json));
     }catch(e){
-        const cached=localStorage.getItem(cacheKey); const parsed=cached?safeParse(cached,null):null; if(parsed&&parsed.data) json=parsed; else { ld.innerHTML=`Error loading times.`; return; }
+        const cached=safeGetItem(cacheKey); const parsed=cached?safeParse(cached,null):null; if(parsed&&parsed.data) json=parsed; else { ld.innerHTML=`Error loading times.`; return; }
     }
     const{timings,date,meta}=json.data;
     $('clock-date').textContent=date.readable; $('clock-hijri').textContent=`${date.hijri.day} ${date.hijri.month.en} ${date.hijri.year} AH`; $('header-hijri').textContent=`${date.hijri.day} ${date.hijri.month.en} ${date.hijri.year}`;
@@ -1144,11 +1152,11 @@ async function handleMasterToggle(wantsOn){
     if(wantsOn){
         if(Notification.permission!=='granted'){
             const perm=await new Promise(resolve=>{const r=Notification.requestPermission(p=>resolve(p));if(r&&typeof r.then==='function')r.then(p=>resolve(p));});
-            if(perm!=='granted'){ S.notifMuted=true; updateNotifStatusUI(); saveSettings(); return; }
+            if(perm!=='granted'){ S.notifMuted=true; updateNotifStatusUI(); safeSetItem('islamic_dashboard_settings',JSON.stringify(S)); return; }
         }
         S.notifMuted=false;
     } else { S.notifMuted=true; }
-    localStorage.setItem('islamic_dashboard_settings',JSON.stringify(S)); updateNotifStatusUI();
+    safeSetItem('islamic_dashboard_settings',JSON.stringify(S)); updateNotifStatusUI();
 }
 
 async function fireNotification(prayerName,isTest=false){
@@ -1217,8 +1225,8 @@ async function fetchMonthly(){
     const url=`https://api.aladhan.com/v1/${ep}/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
     const names=calendarType==='gregorian'?GMONTHS:HMONTHS; const mName=names[parseInt(month)-1]||''; $('monthly-title').textContent=`${mName} ${year}`;
     const cacheKey=`mizan_month_${year}_${month}_${ep}_${city}`; let data=null;
-    try{ const ctrl=new AbortController(); const toId=setTimeout(()=>ctrl.abort(),12000); let res; try{ res=await fetch(url,{signal:ctrl.signal}); }finally{ clearTimeout(toId); } data=await res.json(); if(data.code===200) localStorage.setItem(cacheKey,JSON.stringify(data)); }
-    catch(e){ const cached=localStorage.getItem(cacheKey); if(cached){ const p=safeParse(cached,null); if(p&&p.data) data=p; } }
+    try{ const ctrl=new AbortController(); const toId=setTimeout(()=>ctrl.abort(),12000); let res; try{ res=await fetch(url,{signal:ctrl.signal}); }finally{ clearTimeout(toId); } data=await res.json(); if(data.code===200) safeSetItem(cacheKey,JSON.stringify(data)); }
+    catch(e){ const cached=safeGetItem(cacheKey); if(cached){ const p=safeParse(cached,null); if(p&&p.data) data=p; } }
     if(data&&data.code===200&&data.data){ const filtered=data.data.filter(d=>{const n=parseInt(calendarType==='gregorian'?d.date.gregorian.day:d.date.hijri.day);return ed===32?n>=sd:n>=sd&&n<=ed;}); currentPrayerData=filtered; renderTable(filtered,calendarType); }
     else{ body.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:3rem;color:#ef4444">Network error or no data found.</td></tr>`; }
 }
@@ -1276,9 +1284,9 @@ async function loadStates(autoState,autoCity,fallback){
         const data=await res.json(); sSel.innerHTML='<option value="">Select state</option>'; sSel.disabled=false;
         if(!data.error&&data.data?.states?.length){
             data.data.states.forEach(s=>{ const o=document.createElement('option'); o.value=s.name; o.textContent=s.name; sSel.appendChild(o); });
-            if(autoState){ let found=-1; for(let i=0;i<sSel.options.length;i++) if(sSel.options[i].value===autoState){found=i;break;} if(found===-1) for(let i=0;i<sSel.options.length;i++) if(sSel.options[i].value.includes(autoState)||autoState.includes(sSel.options[i].value)){found=i;break;} if(found>-1){sSel.selectedIndex=found; await loadCities(autoCity,fallback);} }
+            if(autoState){ let found=-1; for(let i=0;i<sSel.options.length;i++) if(sSel.options[i].value===autoState){found=i;break;} if(found===-1) for(let i=0;i<sSel.options.length;i++) if(sSel.options[i].value&&(sSel.options[i].value.includes(autoState)||autoState.includes(sSel.options[i].value))){found=i;break;} if(found>-1){sSel.selectedIndex=found; await loadCities(autoCity,fallback);} }
         } else sSel.innerHTML='<option value="">N/A</option>';
-    }catch(e){sSel.innerHTML='<option value="">Error</option>';}
+    }catch(e){sSel.innerHTML='<option value="">Error</option>';sSel.disabled=false;}
 }
 
 async function loadCities(autoCity,fallback){
@@ -1306,7 +1314,7 @@ function destPoint(lat,lng,brng,d){
 function getGreatCircle(lat1,lng1,lat2,lng2){
     const toRad=d=>d*Math.PI/180; const toDeg=r=>r*180/Math.PI; const p1=toRad(lat1), l1=toRad(lng1); const p2=toRad(lat2), l2=toRad(lng2);
     const d=2*Math.asin(Math.sqrt(Math.pow(Math.sin((p1-p2)/2),2)+Math.cos(p1)*Math.cos(p2)*Math.pow(Math.sin((l1-l2)/2),2)));
-    if(d===0)return[[lat1,lng1]]; const coords=[];
+    if(d===0)return[[lat1,lng1]]; if(Math.abs(Math.sin(d))<1e-9)return[[lat1,lng1],[lat2,lng2]]; const coords=[];
     for(let i=0;i<=100;i++){
         const f=i/100; const A=Math.sin((1-f)*d)/Math.sin(d); const B=Math.sin(f*d)/Math.sin(d);
         const x=A*Math.cos(p1)*Math.cos(l1)+B*Math.cos(p2)*Math.cos(l2); const y=A*Math.cos(p1)*Math.sin(l1)+B*Math.cos(p2)*Math.sin(l2); const z=A*Math.sin(p1)+B*Math.sin(p2);
@@ -1346,7 +1354,8 @@ function startQiblaLocation(){
         qiblaData.userLat=pos.coords.latitude; qiblaData.userLng=pos.coords.longitude; qiblaData.bearing=calcQiblaBearing(qiblaData.userLat,qiblaData.userLng);
         $('qibla-deg').textContent=Math.round(qiblaData.bearing); $('qibla-bearing-badge').style.display='flex';
         const isMob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); $('qibla-mode-row').style.display='flex'; const defaultMode=isMob?'compass':'map';
-        $$('.qibla-mode-btn').forEach(b=>{b.classList.toggle('active',b.dataset.mode===defaultMode);}); switchQiblaMode(defaultMode);
+        $$('.qibla-mode-btn').forEach(b=>{b.classList.toggle('active',b.dataset.mode===defaultMode);}); qiblaData.mode=defaultMode;
+        if(!$('tab-qibla')||!$('tab-qibla').classList.contains('hidden')) switchQiblaMode(defaultMode);
     },err=>{ const msgs={1:'Access denied.',2:'Unavailable.',3:'Timeout.'}; showQiblaError(msgs[err.code]||'Could not get location.'); },{enableHighAccuracy:true,timeout:12000});
 }
 function showQiblaState(state){
@@ -1363,6 +1372,8 @@ function switchQiblaMode(mode){
 function startQiblaMap(){
     showQiblaState('map');
     setTimeout(()=>{
+        if(qiblaData.mode!=='map') return;
+        if(typeof L==='undefined'){ showQiblaError('Map library failed to load.'); return; }
         if(!qiblaData.map){
             const isDark=document.documentElement.getAttribute('data-theme')==='dark'; qiblaData.map=L.map('qibla-map',{zoomControl:true,attributionControl:true});
             const tileUrl=isDark?'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png':'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
@@ -1462,16 +1473,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (d.city || d.locality) {
                     const locName = d.city || d.locality; $('city-input').value = locName;
                     const cSel = $('country-select'); let matched = false;
-                    for(let i=0; i<cSel.options.length; i++) { if(cSel.options[i].value && (cSel.options[i].value === d.countryName || d.countryName.includes(cSel.options[i].value))) { cSel.selectedIndex = i; matched = true; break; } }
+                    for(let i=0; i<cSel.options.length; i++) { if(cSel.options[i].value && cSel.options[i].value === d.countryName) { cSel.selectedIndex = i; matched = true; break; } }
+                    if(!matched && d.countryName) for(let i=0; i<cSel.options.length; i++) { if(cSel.options[i].value && d.countryName.includes(cSel.options[i].value)) { cSel.selectedIndex = i; matched = true; break; } }
                     if(matched) await loadStates(null, locName, false);
                     saveSettings(); alert(`Location detected: ${locName}`);
                 }
             } catch(e) {} finally { btn.classList.remove('locating'); }
-        }, () => { btn.classList.remove('locating'); }, { enableHighAccuracy: true });
+        }, () => { btn.classList.remove('locating'); alert('Location detection failed.'); }, { enableHighAccuracy: true, timeout: 12000 });
     });
 
     const cSel = $('country-select');
-    try { const res = await fetch(`${API_BASE}/countries`); const data = await res.json(); data.data.forEach(c => { const o = document.createElement('option'); o.value = c.country; o.textContent = c.country; cSel.appendChild(o); }); } catch (e) {}
+    try { const res = await fetch(`${API_BASE}/countries`); const data = await res.json(); data.data.forEach(c => { const o = document.createElement('option'); o.value = c.country; o.textContent = c.country; cSel.appendChild(o); }); if(cSel.options[0]&&cSel.options[0].value==='') cSel.options[0].textContent='Select country'; } catch (e) { if(cSel.options[0]) cSel.options[0].textContent='Error'; }
     
     cSel.addEventListener('change', () => loadStates(null, null, true));
     $('state-select').addEventListener('change', () => loadCities(null, true));
@@ -1503,7 +1515,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('notif-master-toggle')?.addEventListener('change', e => { handleMasterToggle(e.target.checked); });
     $('btn-test-notif')?.addEventListener('click', testNotification);
 
-    if(loadSettings()){ syncUI(); loadFavs(); await populateLoc(S.country,S.state,S.city); await refreshAll(); }
+    if(loadSettings()){ syncUI(); loadFavs(); await populateLoc(S.country,S.state,S.city); syncUI(); await refreshAll(); }
     else { updateMonthYear(); populateDays(); loadFavs(); applyTheme('dark'); await firstTime(); }
     initColorCustomizer();
     

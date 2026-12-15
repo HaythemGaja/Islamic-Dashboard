@@ -266,7 +266,7 @@
     <!-- Alarm Modal (In-Page Popup) -->
     <div id="alarm-modal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center backdrop-blur-sm transition-opacity duration-300">
         <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center transform scale-100 animate-bounce-slight border-4 border-primary relative">
-            <button id="modal-close-x" class="absolute top-4 right-4 text-gray-400 hover:text-red-500">
+            <button id="modal-close-x" class="absolute top-4 right-4 text-gray-400 hover:text-red-500" aria-label="Close">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
             <div class="text-6xl mb-4">🕌</div>
@@ -610,6 +610,8 @@
 
     function safeParseJSON(raw, fallback) { try { const v = JSON.parse(raw); return (v === undefined || v === null) ? fallback : v; } catch (e) { return fallback; } }
     function safeParseFavArray(raw) { const v = safeParseJSON(raw, []); return Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : []; }
+    function safeGetItem(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function safeSetItem(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
     function updateTitle() {
         const cityInput = document.getElementById('city-input');
@@ -634,21 +636,25 @@
         footer.textContent = `${t('calcMethodPrefix')} ${methodName}`;
     }
 
-    function cleanTime(timeStr) { return timeStr.split(' ')[0]; }
+    function cleanTime(timeStr) { return timeStr ? timeStr.split(' ')[0] : '--:--'; }
 
     function formatTime12(timeStr) {
+        if (!timeStr) return '--:--';
         let raw = timeStr.split(' ')[0];
         let [h, m] = raw.split(':');
         let hour = parseInt(h);
+        if (isNaN(hour) || isNaN(parseInt(m)) || hour < 0 || hour > 23) return '--:--';
         let suffix = hour >= 12 ? 'PM/م' : 'AM/ص';
         hour = hour % 12 || 12;
         return `${hour}:${m} <span class="text-xs text-gray-400">${suffix}</span>`;
     }
 
     function formatTime12Plain(timeStr) {
+        if (!timeStr) return '--:--';
         let raw = timeStr.split(' ')[0];
         let [h, m] = raw.split(':');
         let hour = parseInt(h);
+        if (isNaN(hour) || isNaN(parseInt(m)) || hour < 0 || hour > 23) return '--:--';
         let suffix = hour >= 12 ? 'PM/م' : 'AM/ص';
         hour = hour % 12 || 12;
         return `${hour}:${m} ${suffix}`;
@@ -755,7 +761,8 @@
         // Construct Promises
         const promises = ISLAMIC_EVENTS.map(e => {
             const url = `https://api.aladhan.com/v1/hToG?date=${e.d}-${e.m}-${hijriYearContext}`;
-            return fetch(url).then(res => res.json()).then(data => ({
+            const ctrl = new AbortController(); const toId = setTimeout(() => ctrl.abort(), 3500);
+            return fetch(url, {signal: ctrl.signal}).then(res => { clearTimeout(toId); return res.json(); }).then(data => ({
                 ...e,
                 gregorian: data.data.gregorian.date, // DD-MM-YYYY
                 gregorianObj: new Date(data.data.gregorian.date.split('-').reverse().join('-')),
@@ -1021,7 +1028,8 @@
         const apiUrl = `https://api.aladhan.com/v1/timingsByCity/${currentDate.getDate()}-${currentDate.getMonth()+1}-${currentDate.getFullYear()}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
 
         try {
-            const response = await fetch(apiUrl);
+            const ctrl = new AbortController(); const toId = setTimeout(() => ctrl.abort(), 12000);
+            let response; try { response = await fetch(apiUrl, {signal: ctrl.signal}); } finally { clearTimeout(toId); }
             const json = await response.json();
             if (json.code === 200) {
                 const data = json.data;
@@ -1346,7 +1354,7 @@
     // --- Favorites ---
     function loadFavorites() {
         const select = document.getElementById('favorites-select');
-        const favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        const favorites = safeParseFavArray(safeGetItem('islamic_dashboard_favorites') || '[]');
         select.innerHTML = `<option value="" selected>${t('selectFavorite')}</option>`;
         favorites.forEach((fav) => {
             const opt = document.createElement('option');
@@ -1367,13 +1375,13 @@
         if (!country || !city) return;
 
         const newFav = { country, state, city, method, calendarType };
-        let favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        let favorites = safeParseFavArray(safeGetItem('islamic_dashboard_favorites') || '[]');
         
         const existingIndex = favorites.findIndex(f => f.city === city && f.country === country);
         if (existingIndex >= 0) favorites[existingIndex] = newFav;
         else favorites.push(newFav);
         
-        localStorage.setItem('islamic_dashboard_favorites', JSON.stringify(favorites));
+        safeSetItem('islamic_dashboard_favorites', JSON.stringify(favorites));
         loadFavorites();
         alert(t('addedFavorite'));
     }
@@ -1385,9 +1393,9 @@
 
         const selectedFav = safeParseJSON(select.value, null);
         if (!selectedFav) return;
-        let favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        let favorites = safeParseFavArray(safeGetItem('islamic_dashboard_favorites') || '[]');
         favorites = favorites.filter(f => !(f.city === selectedFav.city && f.country === selectedFav.country));
-        localStorage.setItem('islamic_dashboard_favorites', JSON.stringify(favorites));
+        safeSetItem('islamic_dashboard_favorites', JSON.stringify(favorites));
         loadFavorites();
         select.selectedIndex = 0;
     }
@@ -1412,6 +1420,11 @@
             if (fav.calendarType) calendarSelect.value = fav.calendarType;
             updateFooterText();
             await loadStates(fav.state, fav.city, false);
+            if (document.getElementById('city-input').value !== fav.city) {
+                document.getElementById('city-input').value = fav.city;
+                fetchPrayerTimes();
+                fetchDailyWidgetData();
+            }
         }
         isAutoDetecting = false;
     }
@@ -1621,7 +1634,8 @@
         const apiUrl = `https://api.aladhan.com/v1/${endpoint}/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
 
         try {
-            const response = await fetch(apiUrl);
+            const ctrl = new AbortController(); const toId = setTimeout(() => ctrl.abort(), 12000);
+            let response; try { response = await fetch(apiUrl, {signal: ctrl.signal}); } finally { clearTimeout(toId); }
             const data = await response.json();
             if (data.code === 200 && data.data) {
                 const filteredData = data.data.filter(dayObj => {
@@ -1717,7 +1731,7 @@
         ws['!cols'] = [{ wch: 15 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Prayer Times");
-        XLSX.writeFile(wb, `Prayer_Times_${city}_${new Date().toISOString().slice(0,10)}.xlsx`);
+        XLSX.writeFile(wb, `Prayer_Times_${(city||'schedule').replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
 </script>

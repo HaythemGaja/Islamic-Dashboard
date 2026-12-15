@@ -82,6 +82,7 @@ function makeEl() {
 }
 const els = {};
 const fakeTimers = [];
+let domReadyFn = null;
 let audioConstructions = 0;
 class FakeAudioContext {
   constructor() { audioConstructions++; this.state = 'running'; }
@@ -99,9 +100,11 @@ const sandbox = {
   console, AbortController,
   document: {
     getElementById(id) { return els[id] || (els[id] = makeEl()); },
+    createElement: () => makeEl(),
+    body: makeEl(),
     querySelectorAll: () => [],
     querySelector: () => null,
-    addEventListener() {},
+    addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') domReadyFn = fn; },
     documentElement: {
       style: { setProperty() {}, removeProperty() {} },
       setAttribute() {}, getAttribute: () => 'dark'
@@ -135,6 +138,12 @@ const harness = `
   fmtT, escHtml, safeParse, safeParseArray, hexToRgb, rgbStrToHex,
   calcQiblaBearing, calcDistance, getGreatCircle, destPoint,
   getAudioCtx, fireNotification, printSchedule, downloadExcel,
+  loadStates, populateLoc, updateMonthYear, syncUI, startQiblaLocation,
+  switchQiblaMode, handleMasterToggle, loadSettings, toggleTheme, fetchTodayHijri,
+  getQibla: () => qiblaData,
+  getS: () => S,
+  setDateVars: (d, m, y) => { CD = d; CM = m; CY = y; },
+  setHijri: v => { todayHijri = v; },
   setS: p => Object.assign(S, p),
   setData: v => { currentPrayerData = v; },
   sharedCtx: () => sharedAudioCtx
@@ -257,6 +266,220 @@ if (T) {
   eq('excel sheet Fajr cleaned', sheetRows && sheetRows[0].Fajr, '05:00');
   eq('excel sheet Isha', sheetRows && sheetRows[0].Isha, '19:00');
   check(`excel filename (got ${xlsxName})`, typeof xlsxName === 'string' && xlsxName.startsWith('Prayer_Times_Testville_'));
+}
+
+// ---------- Second pass (G/L8+): static checks ----------
+check('G8 canonical single localStorage.setItem (helper only)', (newHtml.match(/localStorage\.setItem/g) || []).length === 1);
+check('G8 canonical single localStorage.getItem (helper only)', (newHtml.match(/localStorage\.getItem/g) || []).length === 1);
+check('G1 year clamp on calendar switch', newHtml.includes("(yNum>=yearBase-5&&yNum<=yearBase+12)?pY:defaultYear"));
+check('G2 syncUI restores method select', newHtml.includes("String(msel.options[i].value)===String(S.method)"));
+check('G2 startup re-syncs after populateLoc', newHtml.includes("await populateLoc(S.country,S.state,S.city); syncUI();"));
+check('G3 state fuzzy empty guard', newHtml.includes("sSel.options[i].value&&(sSel.options[i].value.includes(autoState)"));
+check('G4 GPS exact pass before fuzzy pass', newHtml.indexOf("cSel.options[i].value === d.countryName") < newHtml.indexOf("d.countryName.includes(cSel.options[i].value)"));
+check('G4 GPS timeout option', newHtml.includes("timeout: 12000 });"));
+check('G5 populateLoc fuzzy fallback', newHtml.includes("country.includes(v)||v.includes(country)"));
+check('G6 Leaflet missing guard', newHtml.includes("typeof L==='undefined'"));
+check('G6 map timer mode guard', newHtml.includes("if(qiblaData.mode!=='map') return;"));
+check('G7 geo success hidden-tab guard', newHtml.includes("classList.contains('hidden')) switchQiblaMode(defaultMode)"));
+check('G10 country placeholder relabelled', newHtml.includes("options[0].textContent='Select country'") && newHtml.includes("options[0].textContent='Error'"));
+check('G12 denied toggle persists direct', newHtml.includes("if(perm!=='granted'){ S.notifMuted=true; updateNotifStatusUI(); safeSetItem("));
+check('G9 hijri fetch date zero-padded', newHtml.includes("String(CD).padStart(2,'0')"));
+check('L9 legacy single localStorage.setItem (helper only)', (oldHtml.match(/localStorage\.setItem/g) || []).length === 1);
+check('L9 legacy single localStorage.getItem (helper only)', (oldHtml.match(/localStorage\.getItem/g) || []).length === 1);
+check('L8 legacy favorite fallback applies city', oldHtml.includes("value !== fav.city"));
+check('L10 legacy time guards', (oldHtml.match(/isNaN\(hour\)/g) || []).length >= 2 && oldHtml.includes("function cleanTime(timeStr) { return timeStr ?"));
+check('L12 legacy excel filename slug', oldHtml.includes("(city||'schedule').replace(/[^\\w-]+/g,'_')"));
+check('L13 legacy close button aria-label', oldHtml.includes('aria-label="Close"'));
+check('L14 legacy fetch timeouts', (oldHtml.match(/AbortController/g) || []).length >= 3 && (oldHtml.match(/ctrl\.abort\(\)/g) || []).length >= 3);
+
+// Faithful <select> stub: value setter with no matching option yields '' (spec), innerHTML clears options.
+function faithfulSelect() {
+  const el = {
+    options: [], selectedIndex: -1, textContent: '', checked: false, disabled: false,
+    style: {}, dataset: {},
+    classList: makeEl().classList,
+    addEventListener() {},
+    appendChild(o) { el.options.push(o); if (el.selectedIndex < 0) el.selectedIndex = 0; },
+    setAttribute() {}, querySelectorAll: () => [], querySelector: () => null
+  };
+  let html = '';
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return html; },
+    set(v) { html = v; el.options = []; el.selectedIndex = -1; if (/<option value="">/.test(v)) { el.options = [{ value: '', textContent: '' }]; el.selectedIndex = 0; } },
+    enumerable: true
+  });
+  Object.defineProperty(el, 'value', {
+    get() { return el.selectedIndex >= 0 && el.options[el.selectedIndex] ? String(el.options[el.selectedIndex].value) : ''; },
+    set(v) { el.selectedIndex = el.options.findIndex(o => String(o.value) === String(v)); },
+    enumerable: true
+  });
+  return el;
+}
+
+// ---------- Second pass: G9 formatting guards, hijri padding, antipode ----------
+if (T) {
+  eq('G9 fmtT abc', T.fmtT('abc'), '--:--');
+  eq('G9 fmtT hour 25', T.fmtT('25:00'), '--:--');
+  eq('G9 fmtT minute 60', T.fmtT('12:60'), '--:--');
+}
+if (T) {
+  const origFetchPad = sandbox.fetch;
+  let hijriUrl = null;
+  sandbox.fetch = async (u) => { hijriUrl = String(u); return { json: async () => ({ code: 200, data: { hijri: { day: 1, month: { number: 1 }, year: 1447 } } }) }; };
+  T.setDateVars(5, 3, 2026);
+  await T.fetchTodayHijri();
+  sandbox.fetch = origFetchPad;
+  check(`G9 hijri fetch zero-padded date (got ${hijriUrl})`, !!hijriUrl && hijriUrl.includes('date=05-04-2026'));
+  T.setHijri({ day: null, month: null, year: null });
+  const nowD = new Date(); T.setDateVars(nowD.getDate(), nowD.getMonth(), nowD.getFullYear());
+}
+if (T) {
+  const anti = T.getGreatCircle(21.4225, 39.8262, -21.4225, -140.1738);
+  eq('G11 antipode point count', anti.length, 2);
+  eq('G11 antipode first point', JSON.stringify(anti[0]), JSON.stringify([21.4225, 39.8262]));
+  eq('G11 antipode last point', JSON.stringify(anti[anti.length - 1]), JSON.stringify([-21.4225, -140.1738]));
+}
+
+// ---------- Second pass: G1 blank year, G2 method restore ----------
+if (T) {
+  T.setHijri({ day: null, month: null, year: null });
+  const monthEl = faithfulSelect(); monthEl.appendChild({ value: '4', textContent: 'April' }); els['month-select'] = monthEl;
+  const yearEl = faithfulSelect(); yearEl.appendChild({ value: '2026', textContent: '2026' }); els['year-select'] = yearEl;
+  T.setS({ calendarType: 'hijri' });
+  T.updateMonthYear();
+  check(`G1 year not blank after gregorian->hijri (got '${yearEl.value}')`, yearEl.value !== '' && yearEl.options.some(o => String(o.value) === yearEl.value));
+  T.setS({ calendarType: 'gregorian' });
+  T.updateMonthYear();
+  eq('G1 year resets to current gregorian year', yearEl.value, String(new Date().getFullYear()));
+}
+if (T) {
+  const methodEl2 = makeEl(); methodEl2.options = [{ value: '2', text: 'ISNA (N. America)' }, { value: '3', text: 'Muslim World League' }]; methodEl2.selectedIndex = 0; methodEl2.value = '2'; els['method-select'] = methodEl2;
+  const calEl2 = makeEl(); calEl2.options = [{ value: 'gregorian', text: 'Gregorian' }, { value: 'hijri', text: 'Hijri' }]; calEl2.selectedIndex = 0; calEl2.value = 'gregorian'; els['calendar-type-select'] = calEl2;
+  T.setS({ method: '3', calendarType: 'hijri', city: 'Testville', country: 'Testland', theme: 'dark', notifMuted: false, customColors: { dark: {}, light: {} } });
+  T.syncUI();
+  eq('G2 syncUI restores method select', methodEl2.selectedIndex, 1);
+  eq('G2 syncUI restores calendar select', calEl2.selectedIndex, 1);
+  check('G2 syncUI footer uses saved method', els['method-footer'].textContent.includes('Muslim World League'));
+}
+
+// ---------- Second pass: G3 state fuzzy, G5 populateLoc fuzzy ----------
+const statesCitiesFetch = async (url) => {
+  const u = String(url);
+  if (u.includes('/countries/states')) return { json: async () => ({ error: false, data: { states: [{ name: 'Texas' }, { name: 'New York' }] } }) };
+  if (u.includes('/countries/state/cities')) return { json: async () => ({ error: false, data: ['Houston', 'Austin'] }) };
+  throw new Error('offline in tests');
+};
+if (T) {
+  const countryEl3 = makeEl(); countryEl3.value = 'United States'; els['country-select'] = countryEl3;
+  const stateEl = faithfulSelect(); els['state-select'] = stateEl;
+  sandbox.fetch = statesCitiesFetch;
+  await T.loadStates('Tex', 'Houston', true);
+  eq('G3 fuzzy state selectedIndex', stateEl.selectedIndex, 1);
+  eq('G3 fuzzy state value', stateEl.options[stateEl.selectedIndex] && stateEl.options[stateEl.selectedIndex].value, 'Texas');
+  eq('G3 city applied after fuzzy state', els['city-input'].value, 'Houston');
+}
+if (T) {
+  const countryEl5 = faithfulSelect();
+  countryEl5.appendChild({ value: '', textContent: 'Select' });
+  countryEl5.appendChild({ value: 'Canada', textContent: 'Canada' });
+  countryEl5.appendChild({ value: 'United States', textContent: 'United States' });
+  els['country-select'] = countryEl5;
+  await T.populateLoc('United States of America', null, 'Austin');
+  eq('G5 populateLoc fuzzy country', countryEl5.value, 'United States');
+  eq('G5 populateLoc city', els['city-input'].value, 'Austin');
+}
+
+// ---------- Second pass: G8 storage throws, G12 denied-toggle side effects ----------
+if (T) {
+  const origSet = sandbox.localStorage.setItem;
+  sandbox.localStorage.setItem = () => { throw new Error('quota'); };
+  let threw8 = null; try { T.toggleTheme(); } catch (e) { threw8 = e; }
+  sandbox.localStorage.setItem = origSet;
+  check(`G8 toggleTheme survives setItem throw (${threw8 && threw8.message})`, threw8 === null);
+  eq('G8 toggleTheme applied theme', T.getS().theme, 'light');
+  const origGet = sandbox.localStorage.getItem;
+  sandbox.localStorage.getItem = () => { throw new Error('blocked'); };
+  let res8 = 'unset', threw8b = null; try { res8 = T.loadSettings(); } catch (e) { threw8b = e; }
+  sandbox.localStorage.getItem = origGet;
+  check('G8 loadSettings survives getItem throw', threw8b === null && res8 === false);
+}
+if (T) {
+  const prevPerm = sandbox.Notification.permission;
+  sandbox.Notification.permission = 'default';
+  sandbox.Notification.requestPermission = (cb) => { if (cb) cb('denied'); };
+  T.setS({ notifMuted: false, city: 'OriginalCity', country: 'United States' });
+  els['city-input'].value = 'ChangedCity';
+  let threw12 = null; try { await T.handleMasterToggle(true); } catch (e) { threw12 = e; }
+  sandbox.Notification.permission = prevPerm;
+  delete sandbox.Notification.requestPermission;
+  check(`G12 denied toggle completes (${threw12 && threw12.message})`, threw12 === null);
+  eq('G12 denied toggle keeps saved city', T.getS().city, 'OriginalCity');
+  eq('G12 denied toggle mutes', T.getS().notifMuted, true);
+}
+
+// ---------- Second pass: G6/G7 Qibla map timer + hidden-tab geo ----------
+if (T) {
+  const Q = T.getQibla();
+  const resetQ = (mode) => Object.assign(Q, { userLat: 40.7128, userLng: -74.006, bearing: 58.48, mode, map: null, videoStream: null, animFrame: null, orientHandler: null, orientAbsHandler: null, mapMoveHandler: null });
+  sandbox.L = { map() { throw new Error('L.map called'); }, tileLayer() {}, divIcon() {}, marker() {}, polyline() {} };
+  resetQ('map');
+  T.switchQiblaMode('map');
+  const timer1 = fakeTimers[fakeTimers.length - 1] && fakeTimers[fakeTimers.length - 1].fn;
+  resetQ('compass');
+  let threw6 = null; try { timer1(); } catch (e) { threw6 = e; }
+  check(`G6 map-init timer respects mode switch (${threw6 && threw6.message})`, threw6 === null);
+  delete sandbox.L;
+  resetQ('map');
+  T.switchQiblaMode('map');
+  const timer2 = fakeTimers[fakeTimers.length - 1] && fakeTimers[fakeTimers.length - 1].fn;
+  let threw6b = null; try { timer2(); } catch (e) { threw6b = e; }
+  check(`G6 map-init survives missing Leaflet (${threw6b && threw6b.message})`, threw6b === null);
+  eq('G6 missing Leaflet shows error', els['qibla-error-msg'] && els['qibla-error-msg'].textContent, 'Map library failed to load.');
+  const tabQ = sandbox.document.getElementById('tab-qibla');
+  tabQ.classList.add('hidden');
+  sandbox.navigator.geolocation = { getCurrentPosition: (ok) => ok({ coords: { latitude: 40.7128, longitude: -74.006 } }) };
+  resetQ('compass'); Q.bearing = null;
+  T.startQiblaLocation();
+  check('G7 geo while hidden sets bearing', Math.abs((Q.bearing || 0) - 58.48) <= 0.15);
+  eq('G7 geo while hidden stores default mode', Q.mode, 'map');
+  check('G7 geo while hidden does not start map', els['qibla-map-wrap'].classList.contains('hidden'));
+  tabQ.classList.remove('hidden');
+  resetQ('compass'); Q.bearing = null;
+  T.startQiblaLocation();
+  check('G7 geo while visible starts map', !els['qibla-map-wrap'].classList.contains('hidden'));
+}
+
+// ---------- Second pass: G4 GPS handler via real DOMContentLoaded wiring ----------
+if (T && domReadyFn) {
+  store.clear();
+  const countryElG = faithfulSelect(); els['country-select'] = countryElG;
+  const methodElG = makeEl(); methodElG.options = [{ value: '2', text: 'ISNA (N. America)' }, { value: '3', text: 'Muslim World League' }]; methodElG.selectedIndex = 0; methodElG.value = '2'; els['method-select'] = methodElG;
+  els['btn-gps'] = makeEl(); let gpsHandler = null; els['btn-gps'].addEventListener = (ev, fn) => { gpsHandler = fn; };
+  sandbox.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('bigdatacloud')) return { json: async () => ({ city: 'Lagos', countryName: 'Nigeria' }) };
+    if (u.includes('/v1/timingsByCity/')) return { json: async () => ({ code: 200, data: { timings: { Fajr: '05:00 (WAT)', Sunrise: '06:30 (WAT)', Dhuhr: '12:00 (WAT)', Asr: '15:00 (WAT)', Maghrib: '17:30 (WAT)', Isha: '19:00 (WAT)' }, date: { readable: 'Tue, Dec 15, 2026', hijri: { day: '6', month: { en: 'Rajab' }, year: '1448' } }, meta: { timezone: 'Africa/Lagos' } } }) };
+    if (u.includes('/v1/gToH')) return { json: async () => ({ code: 200, data: { hijri: { day: 6, month: { number: 7 }, year: 1448 } } }) };
+    if (u.includes('/v1/hToG')) return { json: async () => ({ code: 200, data: { gregorian: { date: '01-01-2027' } } }) };
+    if (u.includes('alendarByCity')) return { json: async () => ({ code: 200, data: [] }) };
+    if (u.includes('/countries/states')) return { json: async () => ({ error: false, data: { states: [{ name: 'Lagos' }] } }) };
+    if (u.includes('/countries')) return { json: async () => ({ data: [{ country: 'Niger' }, { country: 'Nigeria' }] }) };
+    throw new Error('offline in tests');
+  };
+  await domReadyFn();
+  check('G4 GPS handler registered', typeof gpsHandler === 'function');
+  const gpsAlerts = []; sandbox.alert = (m) => gpsAlerts.push(m);
+  let geoOpts = null;
+  sandbox.navigator.geolocation = { getCurrentPosition: (ok, err, opts) => { geoOpts = opts; ok({ coords: { latitude: 6.5244, longitude: 3.3792 } }); } };
+  await gpsHandler({ currentTarget: els['btn-gps'] });
+  for (let i = 0; i < 25; i++) await new Promise(r => setTimeout(r, 0));
+  eq('G4 GPS exact country beats prefix', countryElG.options[countryElG.selectedIndex] && countryElG.options[countryElG.selectedIndex].value, 'Nigeria');
+  check('G4 GPS geolocation timeout set', !!geoOpts && geoOpts.timeout === 12000);
+  check('G4 GPS success alert', gpsAlerts.includes('Location detected: Lagos'));
+  gpsAlerts.length = 0;
+  sandbox.navigator.geolocation = { getCurrentPosition: (ok, err) => err({ code: 1 }) };
+  await gpsHandler({ currentTarget: els['btn-gps'] });
+  check('G4 GPS failure alert', gpsAlerts.includes('Location detection failed.'));
 }
 
 console.log(`\nember-regressions: ${passed} passed, ${failed} failed (${passed + failed} checks)`);

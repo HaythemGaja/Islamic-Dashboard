@@ -292,3 +292,234 @@ this document (plus its workspace-root copy), missing CSS class
 definitions (F11), a favicon link (F16), `aria-label` attributes (F17),
 and the wiring/helpers named in F1–F15/L1–L7. Git was not committed,
 pushed, or otherwise touched, per the brief.
+
+---
+
+# Second pass — 2026-12-15 (fresh eyes, again)
+
+Scope: the same tree, read in full again. First-pass fixes F1–F17 and
+L1–L7 were not redone; everything below is new in this pass. Baseline at
+the start of this pass: `node tests/ember-regressions.mjs` reported
+80 passed, 0 failed. No redesign, no new features, and no layout or
+content changes beyond row order/visibility. No removals.
+
+## Fixes in index.html
+
+- **G1. Blank year when switching the monthly calendar.** `updateMonthYear()`
+  preserved the previous year value blindly (`ySel.value=pY||defaultYear`).
+  A Gregorian year such as 2026 has no matching option in the rebuilt Hijri
+  range (and vice versa), so a real `<select>` ends up with no selection:
+  empty value, blank year in the title, and a malformed monthly API URL.
+  The preserved year is now kept only when it falls inside the rebuilt
+  range, otherwise the current year for that calendar is used. (The legacy
+  file already had this range guard.) Pinned with a spec-faithful select
+  stub: pre-fix value was `''`.
+- **G2. Saved calculation method overwritten on every startup.** `syncUI()`
+  never applied `S.method`/`S.calendarType` to the Settings selects, and
+  the startup `populateLoc()` call then overwrote the method select with
+  the country default (`CM_DEF`). Fetches used the saved method while the
+  dropdown and footer showed the default, and pressing Save silently
+  adopted the default. `syncUI()` now restores both selects from `S`
+  (only when a matching option exists), and the startup branch calls
+  `syncUI()` again after `populateLoc()`. Fresh-detection (`firstTime`)
+  and favorites (`applyFav`) set the method explicitly afterwards and are
+  unaffected.
+- **G3. Fuzzy state match always picked the empty placeholder.** In
+  `loadStates()`, the fuzzy loop tested `autoState.includes(option.value)`;
+  for the placeholder option the value is `''`, and every string includes
+  `''`, so a non-exact state name always "matched" index 0 ("Select state")
+  and loaded cities for an empty state. Added the same non-empty guard
+  F4 used for countries. The `catch` path also now re-enables the state
+  select, which previously stayed disabled after a failed fetch.
+- **G4. GPS country detection matched prefix countries (e.g. Niger for
+  Nigeria).** The F4 loop accepted the first option that was either exact
+  or a substring, so with the alphabetical country list "Niger" matched a
+  detected "Nigeria" before the exact option was reached. Matching is now
+  two passes: exact first, fuzzy substring second (also guarding a missing
+  `countryName`, which previously threw inside the loop). The same handler
+  also gained a 12s geolocation timeout (mirroring Qibla) and a failure
+  alert; previously a denied/timed-out fix (no timeout was set) ended the
+  pulsing silently or not at all.
+- **G5. `populateLoc()` exact-only country match.** Saved/favorite values
+  match exactly, but the first-run geoip country name need not. Added a
+  fuzzy fallback pass after the exact pass (non-empty guard), mirroring
+  the GPS handler and the state matcher.
+- **G6. Qibla map broke silently without Leaflet, and its 100ms init timer
+  ignored mode switches.** `startQiblaMap()` called `L.map()` unguarded, so
+  a failed Leaflet CDN load threw inside the timer and left a blank card.
+  It now shows the existing error state (`Map library failed to load.`).
+  The timer also now returns early if the mode changed within those 100ms,
+  mirroring the camera late-stream guard from F10.
+- **G7. Geolocation success after leaving the Qibla tab started sensors
+  invisibly.** `startQiblaLocation()` auto-switched to the default mode on
+  success even if the user had already left the tab, starting the camera
+  stream/compass off-screen (the F9 leave-tab cleanup ran before the fix).
+  Success now always records bearing and default mode, but only starts a
+  mode when the Qibla tab is visible; the existing re-entry handler starts
+  the stored mode on return.
+- **G8. `localStorage` throws crashed flows.** F6 hardened `JSON.parse` but
+  every `getItem`/`setItem` was still bare: a throwing storage (quota,
+  blocked storage) aborted `loadSettings()` during startup, `saveSettings()`
+  before its UI sync/refetch, theme toggling, favorites, day-range saves,
+  and — worst — turned successful daily/monthly fetches into "network
+  error" cache fallbacks when the cache write threw. Added `safeGetItem()`/
+  `safeSetItem()` and routed all 8 reads and 8 writes through them; exactly
+  one `getItem` and one `setItem` remain in the file, inside the helpers.
+- **G9. Time formatting guards.** `fmtT('abc')` rendered `12:undefined AM`
+  and out-of-range values such as `25:00`/`12:60` rendered wrapped times.
+  Non-numeric or out-of-range hour/minute now returns `--:--`.
+  `fetchTodayHijri()` also zero-pads its `DD-MM-YYYY` date like every other
+  Aladhan call in the file (it sent `5-4-2026`).
+- **G10. Country placeholder stuck on "Loading…".** After the countries
+  fetch appended options, the originally selected placeholder still read
+  "Loading…"; on fetch failure the `catch` was empty and it read
+  "Loading…" forever. Success now relabels it "Select country" and failure
+  relabels it "Error" (mirroring the legacy file).
+- **G11. Antipodal great-circle zigzag.** For a user at (near) the exact
+  antipode of Mecca, `sin(d)` is ~0 and `getGreatCircle()` produced 101
+  wildly swinging points (verified: latitudes swinging ±21°). Near-zero
+  `sin(d)` now returns the two endpoints directly.
+- **G12. Denied notification toggle invoked full `saveSettings()`.** On
+  permission denial `handleMasterToggle()` called `saveSettings()`, which
+  re-reads every Settings select into `S` and runs `syncUI()`+`refreshAll()`;
+  a denied test alert could therefore silently persist half-edited location
+  fields and trigger a full refetch. The success path already persisted
+  directly; denial now does the same via `safeSetItem()`.
+
+## Fixes in the legacy file
+
+Numbering follows the test names. There is no L11: the suspected
+invalid-date fallback in `calculateSpecialDays()` turned out to already
+use the numeric maximum date, so nothing was changed there.
+
+- **L8. Favorite with an unresolved state loaded nothing.** `applyFavorite()`
+  relied on `loadStates()`→`loadCities()` to apply the favorite city. When
+  the saved state was not in the rebuilt list (including the `"N/A"` value
+  saved for stateless countries), neither branch called `loadCities()`, so
+  the city was never set and no prayer times were fetched. `applyFavorite()`
+  now falls back to setting the city and fetching daily+monthly itself when
+  the city input does not already hold the favorite city.
+- **L9. Storage throws (same defect as G8).** Added `safeGetItem()`/
+  `safeSetItem()`; all 3 reads and 2 writes routed through them. A throwing
+  `getItem` in `loadFavorites()` previously aborted `initApp()` before
+  autodetect and most listeners were attached.
+- **L10. Time-format guards (same defect as G9).** `cleanTime()`,
+  `formatTime12()`, and `formatTime12Plain()` threw on missing/malformed
+  timing strings, aborting table rendering/countdown. They now return
+  `--:--` for missing, non-numeric, or out-of-range (hour > 23) values.
+- **L12. Excel filename used the raw city.** `Prayer_Times_${city}_…` put
+  user-typed city text (spaces, slashes) into the download filename. It now
+  uses the same slug as the canonical file.
+- **L13. Alarm-modal close button had no accessible name.** Added
+  `aria-label="Close"` to `#modal-close-x` (the canonical equivalent was
+  F17; this file's button had neither label nor title).
+- **L14. Core fetches had no timeout (same defect as F13).** The daily
+  widget fetch, the monthly table fetch, and each per-event fetch in
+  `calculateSpecialDays()` could hang forever on a stalled connection,
+  leaving perpetual loading states (for events, one stalled request blocked
+  all nine). Added 12s `AbortController` timeouts to the two prayer-time
+  fetches and a 3.5s timeout per event fetch, mirroring the canonical
+  patterns; failures fall through to the existing error paths.
+
+## Tests and exact results (second pass)
+
+No build command exists in this tree (unchanged from the first pass), so
+the checks below are the whole verification. All were run on this machine
+(Node v24.21.0, Python 3.14.4):
+
+- `node tests/ember-regressions.mjs` (from `Islamic-Dashboard/`):
+  **`ember-regressions: 137 passed, 0 failed (137 checks)`**, exit 0.
+  That is the original 80 checks plus 57 new ones: 22 static source checks
+  (storage-helper singularity in both files, G1 clamp, G2 restore wiring,
+  G3/G4/G5 matching guards and pass order, G6/G7 guards, G10 labels, G12
+  direct persist, G9 padding, L8 fallback, L10 guards, L12 slug, L13 label,
+  L14 timeouts) and 35 functional checks in the stubbed `vm` sandbox,
+  including a spec-faithful `<select>` stub for G1/G3/G5 and a full
+  `DOMContentLoaded` invocation capturing the real GPS click handler for
+  G4 (detected "Nigeria" must beat the earlier prefix option "Niger").
+  Legacy-file fixes are pinned statically, as in the first pass; the legacy
+  script is not executed in the sandbox.
+- Negative control: the extended test file run against pre-fix copies of
+  both HTML files (kept outside the tree in `/tmp/secondpass-prefix`):
+  **95 passed, 42 failed (137 checks)**. All 80 first-pass checks pass on
+  the old tree; 42 of the 57 new checks fail there (the other 15 already
+  held), including `G1 year not blank (got '')`, `G3 fuzzy state value
+  (got "")`, `G4 GPS exact country beats prefix (got "Niger")`, and
+  `G9 fmtT abc (got "12:undefined AM")` — proving the new pins bite.
+- `node --check` on each extracted inline script: canonical main script
+  OK; legacy Tailwind-config script OK; legacy main script OK (3/3).
+- HTML tag-balance parse (Python `html.parser`): both files balanced,
+  0 errors, 0 unclosed elements.
+- Serve smoke test (Python `http.server`, ephemeral port, then shut down):
+  `GET /index.html` 200 (138162 bytes), `GET /Islamic%20Dashboard.html`
+  200 (92805 bytes), `GET /tests/ember-regressions.mjs` 200 (27914 bytes).
+  Static serving only, not browser behavior.
+- Secret scan of the tree (password/secret/api-key/private-key patterns):
+  no matches.
+
+## Found, not fixed (second pass)
+
+- **N12. Requested date is the browser-local date, not the city's date
+  (both files).** `fetchDaily()` (and the legacy daily fetch) request
+  `timingsByCity/{browser-today}` and `fetchTodayHijri()` uses the browser
+  date, while the countdown clock uses the city's timezone. When the city
+  is across the dateline from the browser, the fetched "today" can be off
+  by one day until the F7 midnight rollover re-derives the date from the
+  prayer timezone. Correcting it needs the API's date semantics (whether an
+  omitted date means city-today), which were not probed live; left.
+- **N13. API-generated strings inserted via `innerHTML` (both files).**
+  `renderTable()` and the daily list interpolate API fields (weekday,
+  month names, readable date) unescaped. No user-typed or geo-API data
+  flows into those sinks (locations are all `textContent`), and the fields
+  are server-generated enumerations; left as trusted-input rendering.
+- **N14. After Isha, "next" is tomorrow's Fajr at today's time (both
+  files).** The countdown rolls Fajr to the next calendar day without
+  refetching, so it can be off by the day-to-day Fajr drift (minutes).
+  Fixing needs a tomorrow fetch; left.
+- **N15. `Intl` hour `24` at midnight on old engines (both files).** With
+  `hour12:false`, older engines could report hour 24 for midnight, making
+  that tick's local time one day ahead until the next tick's rollover
+  branch runs. Modern spec engines return 0–23. Not reproduced here; left.
+- **N16. Remaining loader fetches still have no timeout (both files).**
+  Countries/states/cities (and canonical geoip/reverse-geocode, legacy
+  capital/geojs) can still hang indefinitely — including the canonical
+  first-run modal, whose Edit button stays inert while the geoip fetch is
+  pending (same mechanism as N8). Only the core prayer/event fetches are
+  timed out (F13, L14).
+- **N17. Each color-swatch change triggers a full `saveSettings()` +
+  `refreshAll()` refetch (canonical).** Correct but wasteful (one daily +
+  one monthly request per tweak, plus a spurious "Saved" button flash).
+  Persisting colors directly would change the save model (see N5); left.
+- **N18. Legacy `saveFavorite()` returns silently without country/city.**
+  Unlike the canonical alert, it gives no feedback. Cosmetic; left.
+
+## Unverified (second pass, plainly)
+
+- **Still no browser or device run.** Geolocation prompts, compass/camera,
+  Leaflet rendering, notification permission UX, and print output were not
+  exercised in a real browser. G4/G7 are pinned by invoking the real
+  handlers in the `vm` sandbox with stubbed geolocation/fetch, not by a
+  device GPS fix.
+- **`<select>` semantics are modeled, not observed.** The G1/G3/G5 pins use
+  a stub implementing the HTML spec rule (assigning a value with no matching
+  option selects nothing and reads `''`). The country-list ordering behind
+  G4 (Niger before Nigeria) is assumed alphabetical as returned by the API;
+  the exact-before-fuzzy fix is correct under any ordering.
+- **No live third-party calls were made.** Geojs, BigDataCloud,
+  countriesnow, Aladhan, Leaflet, and CARTO tiles were stubbed. Whether
+  geoip country names actually differ from list names at the G5 site is
+  assumed, not probed.
+- First-pass unverified items carry over unchanged (midnight rollover by
+  clock travel, `.xlsx` opened in a spreadsheet app, physical compass).
+
+## Removals disclosure (second pass)
+
+None. No files were deleted and no UI content, features, or settings were
+removed from either HTML file. Additions: `safeGetItem()`/`safeSetItem()`
+in both files, the G1–G12/L8–L14 changes above, 57 new checks plus harness
+support (DOMContentLoaded capture, `createElement`/`body` stubs, faithful
+select stub) in `tests/ember-regressions.mjs`, and this section. Prefixed
+pre-fix copies used for the negative control live outside the tree in
+`/tmp/secondpass-prefix` and are not part of the deliverable. Git was not
+committed, pushed, or otherwise touched (this workspace copy has no `.git`
+metadata).
