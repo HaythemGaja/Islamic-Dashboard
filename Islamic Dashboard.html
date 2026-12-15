@@ -544,6 +544,7 @@
     let titleFlashInterval = null;
     let originalTitle = "Islamic Dashboard";
     let notifiedPrayers = new Set(); // Tracks unique notifications for the current day
+    let sharedAudioCtx = null;
     let nextEventTitleString = ""; // Stores "Next: EventName (x days)"
 
     // Combined Labels
@@ -606,6 +607,9 @@
 
     // --- HELPER FUNCTIONS ---
     function t(key) { return LABELS[key] || key; }
+
+    function safeParseJSON(raw, fallback) { try { const v = JSON.parse(raw); return (v === undefined || v === null) ? fallback : v; } catch (e) { return fallback; } }
+    function safeParseFavArray(raw) { const v = safeParseJSON(raw, []); return Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : []; }
 
     function updateTitle() {
         const cityInput = document.getElementById('city-input');
@@ -829,6 +833,12 @@
         const btn = document.getElementById('notification-btn');
         const dot = document.getElementById('notif-status-dot');
         
+        if (!("Notification" in window)) {
+            dot.className = "absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-gray-400 border-2 border-white";
+            btn.title = "Notifications Unavailable";
+            return;
+        }
+
         if (Notification.permission === 'granted') {
             dot.className = "absolute top-2 right-2 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white";
             btn.title = "Notifications Enabled";
@@ -878,7 +888,9 @@
         try {
             const AudioContext = window.AudioContext || window.webkitAudioContext;
             if (AudioContext) {
-                const ctx = new AudioContext();
+                if (!sharedAudioCtx) sharedAudioCtx = new AudioContext();
+                const ctx = sharedAudioCtx;
+                if (ctx.state === 'suspended') ctx.resume();
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.connect(gain);
@@ -951,7 +963,7 @@
         }
 
         // 4. System Notification
-        if (Notification.permission === "granted") {
+        if ("Notification" in window && Notification.permission === "granted") {
             try {
                 const bodyText = isPrayer 
                     ? `It is now time for ${title} prayer (${subtitle}).`
@@ -1006,7 +1018,7 @@
         loadingEl.textContent = t('loadingDaily');
         locEl.textContent = `${city}, ${country}`;
 
-        const apiUrl = `https://api.aladhan.com/v1/timingsByCity/${currentDate.getDate()}-${currentDate.getMonth()+1}-${currentDate.getFullYear()}?city=${city}&country=${country}&state=${state}&method=${method}`;
+        const apiUrl = `https://api.aladhan.com/v1/timingsByCity/${currentDate.getDate()}-${currentDate.getMonth()+1}-${currentDate.getFullYear()}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
 
         try {
             const response = await fetch(apiUrl);
@@ -1097,7 +1109,7 @@
             // 1. Prayer Time Check
             prayerObjs.forEach(p => {
                 const diff = Math.abs(p.date - localNow);
-                const notifKey = `${p.key}-${localNow.getDate()}`; 
+                const notifKey = `${p.key}-${localNow.toDateString()}`; 
                 
                 // 60 sec window
                 if (diff < 60000 && !notifiedPrayers.has(notifKey)) {
@@ -1118,7 +1130,7 @@
                     
                     // Check if we are currently in the last hour
                     if (localNow >= lastHourStart && localNow < maghribDate) {
-                        const notifKey = `FridayDoaa-${localNow.getDate()}`;
+                        const notifKey = `FridayDoaa-${localNow.toDateString()}`;
                         if (!notifiedPrayers.has(notifKey)) {
                             notifiedPrayers.add(notifKey);
                             showNotification("Last Hour of Friday", "Make Doaa / ساعة استجابة", false);
@@ -1316,7 +1328,8 @@
         favoritesSelect.addEventListener('change', (e) => {
             const val = e.target.value;
             if (val) {
-                applyFavorite(JSON.parse(val));
+                const fav = safeParseJSON(val, null);
+                if (fav) applyFavorite(fav);
                 deleteFavoriteBtn.disabled = false;
             } else {
                 deleteFavoriteBtn.disabled = true;
@@ -1333,7 +1346,7 @@
     // --- Favorites ---
     function loadFavorites() {
         const select = document.getElementById('favorites-select');
-        const favorites = JSON.parse(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        const favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
         select.innerHTML = `<option value="" selected>${t('selectFavorite')}</option>`;
         favorites.forEach((fav) => {
             const opt = document.createElement('option');
@@ -1354,7 +1367,7 @@
         if (!country || !city) return;
 
         const newFav = { country, state, city, method, calendarType };
-        let favorites = JSON.parse(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        let favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
         
         const existingIndex = favorites.findIndex(f => f.city === city && f.country === country);
         if (existingIndex >= 0) favorites[existingIndex] = newFav;
@@ -1370,8 +1383,9 @@
         if (!select.value) return;
         if(!confirm(t('confirmDelete'))) return;
 
-        const selectedFav = JSON.parse(select.value);
-        let favorites = JSON.parse(localStorage.getItem('islamic_dashboard_favorites') || '[]');
+        const selectedFav = safeParseJSON(select.value, null);
+        if (!selectedFav) return;
+        let favorites = safeParseFavArray(localStorage.getItem('islamic_dashboard_favorites') || '[]');
         favorites = favorites.filter(f => !(f.city === selectedFav.city && f.country === selectedFav.country));
         localStorage.setItem('islamic_dashboard_favorites', JSON.stringify(favorites));
         loadFavorites();
@@ -1412,7 +1426,11 @@
             const data = await response.json();
             
             if (data && data.country && data.city) {
-                dailyLocEl.innerHTML = `<span class="text-primary font-bold">Detected: ${data.city}, ${data.country}</span>`;
+                dailyLocEl.textContent = '';
+                const detSpan = document.createElement('span');
+                detSpan.className = 'text-primary font-bold';
+                detSpan.textContent = `Detected: ${data.city}, ${data.country}`;
+                dailyLocEl.appendChild(detSpan);
                 isAutoDetecting = true; 
                 const countrySelect = document.getElementById('country-select');
                 let foundCountry = false;
@@ -1600,7 +1618,7 @@
         updateFooterText();
 
         const endpoint = calendarType === 'gregorian' ? 'calendarByCity' : 'hijriCalendarByCity';
-        const apiUrl = `https://api.aladhan.com/v1/${endpoint}/${year}/${month}?city=${city}&country=${country}&state=${state}&method=${method}`;
+        const apiUrl = `https://api.aladhan.com/v1/${endpoint}/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
 
         try {
             const response = await fetch(apiUrl);
@@ -1671,6 +1689,7 @@
     }
 
     function downloadExcel() {
+        if (typeof XLSX === 'undefined') { alert(t('errorNetwork')); return; }
         if (!currentPrayerData || currentPrayerData.length === 0) {
             alert(t('noData'));
             return;

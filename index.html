@@ -6,6 +6,7 @@
     <title>Mizan — Islamic Dashboard</title>
     <meta name="description" content="Prayer times, Hijri calendar, and Islamic events — beautifully presented">
     <meta name="theme-color" content="#232736" id="theme-color-meta">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a84c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/%3E%3C/svg%3E">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,400&family=Noto+Naskh+Arabic:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -69,6 +70,10 @@
     .tab-content { animation:fadeUp 0.25s ease both; }
     @keyframes fadeUp { from{opacity:0;transform:translateY(7px)} }
     .hidden { display:none !important; }
+    .loading-blk { display:flex; align-items:center; justify-content:center; gap:0.5rem; padding:2rem 1rem; color:var(--text-3); font-size:0.85rem; text-align:center; }
+    .spin { animation:spin 1s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
     .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:var(--shadow),var(--shadow-g); position:relative; }
     .card::before { content:''; position:absolute; inset:0; background:linear-gradient(160deg,rgba(201,168,76,0.025) 0%,transparent 50%); pointer-events:none; }
     .card-header { padding:1.3rem 1.5rem 1rem; border-bottom:1px solid var(--border); background:linear-gradient(180deg,rgba(201,168,76,0.04) 0%,transparent 100%); }
@@ -411,7 +416,7 @@
 
 <div id="alarm-modal" class="modal-ov">
     <div class="alarm-box">
-        <button class="close-x" id="modal-close-x"><svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <button class="close-x" id="modal-close-x" aria-label="Close"><svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         <span class="alarm-icon"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2l-1 2v4H6l-2 2v12h16V10l-2-2H13V4l-1-2z"/><path d="M12 12a3 3 0 0 0-3 3v7h6v-7a3 3 0 0 0-3-3z"/></svg></span>
         <div class="alarm-label">It is time for</div><div id="modal-prayer-name" class="alarm-name">—</div><div id="modal-prayer-time" class="alarm-time">—</div>
         <button id="dismiss-alarm-btn" class="alarm-dis">
@@ -441,7 +446,7 @@
         <div class="header-right">
             <div style="text-align:right;"><div id="header-location">Set location</div><div id="header-hijri">—</div></div>
             <select id="top-favorites-select" class="fav-mini"><option value="">Favorites…</option></select>
-            <button class="theme-btn" id="theme-toggle-btn" title="Toggle theme">
+            <button class="theme-btn" id="theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme">
                 <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             </button>
         </div>
@@ -595,7 +600,7 @@
                         <div class="fav-bar-row">
                             <select class="ctrl-select" id="favorites-select" style="flex:1"><option value="">Select location…</option></select>
                             <button class="btn-sm" id="btn-add-favorite"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Save</button>
-                            <button class="btn-del" id="btn-delete-favorite" disabled><svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                            <button class="btn-del" id="btn-delete-favorite" disabled aria-label="Delete favorite" title="Delete favorite"><svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                         </div>
                     </div>
                 </div>
@@ -606,7 +611,7 @@
                         <div><label class="field-label">State</label><select class="ctrl-select" id="state-select" style="width:100%"><option value="">Select</option></select></div>
                         <div style="grid-column:1/-1;display:flex;gap:0.5rem;align-items:flex-end;">
                             <div style="flex:1;"><label class="field-label">City</label><input type="text" class="ctrl-input" id="city-input" list="cities-datalist" placeholder="Select city…" autocomplete="off"><datalist id="cities-datalist"></datalist></div>
-                            <button class="btn-gps" id="btn-gps" title="Locate Me"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-14 0c0 4.5 7 11 7 11s7-6.5 7-11Z"/></svg></button>
+                            <button class="btn-gps" id="btn-gps" title="Locate Me" aria-label="Detect my location"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-14 0c0 4.5 7 11 7 11s7-6.5 7-11Z"/></svg></button>
                         </div>
                     </div>
                 </div>
@@ -682,8 +687,9 @@ const $$ = sel => document.querySelectorAll(sel);
 
 const APP_VERSION='1.5.2', APP_DATE='2026-04-13', API_BASE="https://countriesnow.space/api/v0.1";
 let currentPrayerData=null, countdownInterval=null, backgroundWorker=null, notifiedPrayers=new Set(), nextEventString="", marqueeCountdown="";
+let prayerDateKey='';
 let S={country:'',state:'',city:'',method:'2',calendarType:'gregorian',usePopup:false,keepActive:false,theme:'dark',playAdhan:false,notifMuted:false,customColors:{dark:{},light:{}}};
-const NOW=new Date(), CY=NOW.getFullYear(), CM=NOW.getMonth(), CD=NOW.getDate();
+let NOW=new Date(), CY=NOW.getFullYear(), CM=NOW.getMonth(), CD=NOW.getDate();
 
 const INSPIRATIONS=[
     {ar:"فَاذْكُرُونِي أَذْكُرْكُمْ",en:"So remember Me; I will remember you.",ref:"Quran 2:152"},
@@ -736,6 +742,19 @@ function rgbStrToHex(str){
     if(!match)return str;
     const r=parseInt(match[1]).toString(16).padStart(2,'0'),g=parseInt(match[2]).toString(16).padStart(2,'0'),b=parseInt(match[3]).toString(16).padStart(2,'0');
     return `#${r}${g}${b}`;
+}
+
+function escHtml(s){
+    return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function safeParse(raw,fallback){
+    try{ const v=JSON.parse(raw); return v===undefined||v===null?fallback:v; }catch(e){ return fallback; }
+}
+
+function safeParseArray(raw){
+    const v=safeParse(raw,[]);
+    return Array.isArray(v)?v.filter(f=>f&&typeof f==='object'):[];
 }
 
 function clearInlineColors(){
@@ -794,7 +813,7 @@ function initColorCustomizer(){
 function initTabs(){
     $$('.nav-btn').forEach(btn=>{
         btn.addEventListener('click', () => {
-            if(btn.dataset.target!=='tab-qibla' && window._qiblaInited) stopAutoMode();
+            if(btn.dataset.target!=='tab-qibla' && window._qiblaInited){ stopAutoMode(); stopQiblaCamera(); stopQiblaCompass(); if(qiblaData.animFrame){ cancelAnimationFrame(qiblaData.animFrame); qiblaData.animFrame=null; } }
             $$('.nav-btn').forEach(b=>b.classList.remove('active'));
             btn.classList.add('active');
             $$('.tab-content').forEach(c=>c.classList.add('hidden'));
@@ -808,9 +827,12 @@ function switchTab(id) { document.querySelector(`.nav-btn[data-target="${id}"]`)
 function loadSettings(){
     const s=localStorage.getItem('islamic_dashboard_settings');
     if(s){
-        S={...S,...JSON.parse(s)};
-        if(!S.customColors) S.customColors={dark:{},light:{}};
-        return true;
+        const parsed=safeParse(s,null);
+        if(parsed&&typeof parsed==='object'){
+            S={...S,...parsed};
+            if(!S.customColors) S.customColors={dark:{},light:{}};
+            return true;
+        }
     }
     return false;
 }
@@ -835,6 +857,7 @@ function syncUI(){
     const loc=S.city?`${S.city}, ${S.country}`:'Set location in Settings';
     if($('header-location')) $('header-location').textContent=loc;
     if($('loc-strip-text')) $('loc-strip-text').textContent=loc;
+    if($('sh-loc')) $('sh-loc').textContent=loc;
     $('use-popup-window').checked=S.usePopup; $('keep-active-bg').checked=S.keepActive;
     if($('play-adhan-sound')) $('play-adhan-sound').checked=S.playAdhan||false;
     updateNotifStatusUI(); applyTheme(S.theme||'dark'); syncCalPills();
@@ -843,7 +866,7 @@ function syncUI(){
 }
 
 function loadFavs(){
-    const favs=JSON.parse(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    const favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
     ['favorites-select','top-favorites-select','monthly-favorites-select'].forEach(id=>{
         const sel=$(id); if(!sel) return;
         sel.innerHTML=`<option value="">${id==='favorites-select'?'Select saved location…':'Quick load…'}</option>`;
@@ -857,7 +880,7 @@ function loadFavs(){
 function saveFav(){
     const country=$('country-select').value, city=$('city-input').value;
     if(!country||!city){alert('Please set a location first.');return;}
-    let favs=JSON.parse(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    let favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
     const idx=favs.findIndex(f=>f.city===city&&f.country===country);
     const fav={country,state:$('state-select').value,city,method:$('method-select').value,calendarType:$('calendar-type-select').value};
     if(idx>=0) favs[idx]=fav; else favs.push(fav);
@@ -867,14 +890,14 @@ function saveFav(){
 
 function delFav(){
     const sel=$('favorites-select'); if(!sel.value||!confirm('Delete this favorite?')) return;
-    let favs=JSON.parse(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    let favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
     favs.splice(sel.value,1); localStorage.setItem('islamic_dashboard_favorites',JSON.stringify(favs));
     loadFavs(); sel.value='';
 }
 
 async function applyFav(idx){
     if(idx===''||idx===null||idx===undefined) return;
-    const favs=JSON.parse(localStorage.getItem('islamic_dashboard_favorites')||'[]');
+    const favs=safeParseArray(localStorage.getItem('islamic_dashboard_favorites')||'[]');
     const fav=favs[idx]; if(!fav) return;
     await populateLoc(fav.country,fav.state,fav.city);
     $('method-select').value=fav.method||'2'; $('calendar-type-select').value=fav.calendarType||'gregorian';
@@ -918,9 +941,9 @@ function syncCalPills(){
 
 function updateTicker(){
     const parts=[];
-    if(S.city) parts.push(`<span class="ticker-item">📍 ${S.city}, ${S.country}</span>`);
-    if(marqueeCountdown) parts.push(`<span class="ticker-item">⏳ ${marqueeCountdown}</span>`);
-    if(nextEventString) parts.push(`<span class="ticker-item">🌙 ${nextEventString}</span>`);
+    if(S.city) parts.push(`<span class="ticker-item">📍 ${escHtml(S.city)}, ${escHtml(S.country)}</span>`);
+    if(marqueeCountdown) parts.push(`<span class="ticker-item">⏳ ${escHtml(marqueeCountdown)}</span>`);
+    if(nextEventString) parts.push(`<span class="ticker-item">🌙 ${escHtml(nextEventString)}</span>`);
     parts.push(`<span class="ticker-item">📅 ${new Date().toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long'})}</span>`);
     const t=$('ticker-track'); if(t) t.innerHTML=parts.join('');
 }
@@ -934,7 +957,7 @@ function fmtT(ts){
 
 function loadDayPrefs(){
     const saved=localStorage.getItem('islamic_dashboard_day_range');
-    if(saved){const{startDay,endDay}=JSON.parse(saved);return{startDay:startDay||CD,endDay:endDay||32};}
+    if(saved){const p=safeParse(saved,null);if(p)return{startDay:p.startDay||CD,endDay:p.endDay||32};}
     return{startDay:CD,endDay:32};
 }
 
@@ -1008,9 +1031,11 @@ async function fetchDaily(){
     const url=`https://api.aladhan.com/v1/timingsByCity/${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
     let json=null;
     try{
-        const res=await fetch(url); json=await res.json(); if(json.code!==200)throw 0; localStorage.setItem(cacheKey,JSON.stringify(json));
+        const ctrl=new AbortController(); const toId=setTimeout(()=>ctrl.abort(),12000);
+        let res; try{ res=await fetch(url,{signal:ctrl.signal}); }finally{ clearTimeout(toId); }
+        json=await res.json(); if(json.code!==200)throw 0; localStorage.setItem(cacheKey,JSON.stringify(json));
     }catch(e){
-        const cached=localStorage.getItem(cacheKey); if(cached) json=JSON.parse(cached); else { ld.innerHTML=`Error loading times.`; return; }
+        const cached=localStorage.getItem(cacheKey); const parsed=cached?safeParse(cached,null):null; if(parsed&&parsed.data) json=parsed; else { ld.innerHTML=`Error loading times.`; return; }
     }
     const{timings,date,meta}=json.data;
     $('clock-date').textContent=date.readable; $('clock-hijri').textContent=`${date.hijri.day} ${date.hijri.month.en} ${date.hijri.year} AH`; $('header-hijri').textContent=`${date.hijri.day} ${date.hijri.month.en} ${date.hijri.year}`;
@@ -1044,6 +1069,12 @@ function startCountdown(timings,timezone){
         const now=new Date(); const opts={timeZone:timezone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hour12:false};
         const parts=new Intl.DateTimeFormat('en-US',opts).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
         const local=new Date(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'));
+        const tzKey=`${g('year')}-${g('month')}-${g('day')}`;
+        if(prayerDateKey&&tzKey!==prayerDateKey){
+            NOW=new Date(g('year'),g('month')-1,g('day')); CY=NOW.getFullYear(); CM=NOW.getMonth(); CD=NOW.getDate(); prayerDateKey=tzKey;
+            fetchTodayHijri().then(()=>refreshAll()); return;
+        }
+        if(!prayerDateKey) prayerDateKey=tzKey;
         const h=local.getHours(), m=local.getMinutes(); const clk=$('big-clock');
         if(clk) clk.innerHTML=`${pad(h%12||12)}:${pad(m)}<span class="ampm">${h>=12?'PM':'AM'}</span>`;
         
@@ -1063,14 +1094,23 @@ function startCountdown(timings,timezone){
         if(nLi){ nLi.classList.add('is-next'); const b=document.createElement('span'); b.className='p-badge'; b.textContent=`-${fmt(dN)}`; nLi.querySelector('.p-name').appendChild(b); }
         if(prev&&prev.key!==next.key){ const pLi=document.querySelector(`li[data-prayer="${prev.key}"]`); if(pLi){ const b=document.createElement('span'); b.className='p-badge past'; b.textContent=`+${fmt(dP)}`; pLi.querySelector('.p-name').appendChild(b); } }
         pObjs.forEach(p=>{ if(p.date<=local&&p.key!==next.key){ const li=document.querySelector(`li[data-prayer="${p.key}"]`); if(li&&!li.classList.contains('is-sec')) li.classList.add('is-past'); } });
-        if($('sh-clock')) $('sh-clock').textContent=`${pad(h%12||12)}:${pad(m)} ${h>=12?'PM':'AM'}`; updateTicker();
+        if($('sh-clock')) $('sh-clock').textContent=`${pad(h%12||12)}:${pad(m)} ${h>=12?'PM':'AM'}`;
+        const shPill=$('sh-pill'); if(shPill){ shPill.style.display='inline-flex'; if($('sh-pill-name')) $('sh-pill-name').textContent=next.key; if($('sh-pill-count')) $('sh-pill-count').textContent=`-${fmt(dN)}`; }
+        updateTicker();
     };
     tick(); countdownInterval=setInterval(tick,1000);
 }
 
+let sharedAudioCtx=null;
+function getAudioCtx(){
+    if(!sharedAudioCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; sharedAudioCtx=new AC(); }
+    if(sharedAudioCtx.state==='suspended') sharedAudioCtx.resume();
+    return sharedAudioCtx;
+}
+
 function playAdhanTone(){
     try{
-        const ctx=new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state==='suspended') ctx.resume();
+        const ctx=getAudioCtx(); if(!ctx) return;
         const notes=[{f:392,t:0,d:0.5},{f:440,t:0.55,d:0.45},{f:494,t:1.05,d:0.7},{f:440,t:1.8,d:0.4},{f:392,t:2.25,d:0.75}];
         notes.forEach(n=>{
             const osc=ctx.createOscillator(); const gain=ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
@@ -1117,20 +1157,55 @@ async function fireNotification(prayerName,isTest=false){
     const title=`🕌 ${prayerName}${isTest?' (Test)':''}`, body=isTest?'Test alert. الله أكبر':`It is now time for ${prayerName} prayer. الله أكبر`;
     if('Notification' in window&&Notification.permission==='granted'){
         const opts={body,tag:`mizan-${prayerName}-${new Date().toDateString()}`,requireInteraction:true,silent:false};
-        try{ if('serviceWorker' in navigator){ const reg=await navigator.serviceWorker.ready.catch(()=>null); if(reg&&reg.showNotification) reg.showNotification(title,opts); else new Notification(title,opts); } else { new Notification(title,opts); } }catch(e){ try{new Notification(title,{body,tag:opts.tag});}catch(e2){} }
+        try{ let reg=null; if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistration){ try{ reg=await navigator.serviceWorker.getRegistration(); }catch(e){} } if(reg&&reg.showNotification) await reg.showNotification(title,opts); else new Notification(title,opts); }catch(e){ try{new Notification(title,{body,tag:opts.tag});}catch(e2){} }
     }
     showPcPopup(prayerName,timeStr);
     if(S.usePopup) {
-        const modal=$('alarm-modal'); $('modal-prayer-name').textContent=prayerKey; $('modal-prayer-time').textContent=isTest?'Test Alert':`Time for ${prayerKey}`; modal.classList.add('show');
+        const modal=$('alarm-modal'); $('modal-prayer-name').textContent=prayerName; $('modal-prayer-time').textContent=isTest?'Test Alert':`Time for ${prayerName}`; modal.classList.add('show');
     }
     if(S.playAdhan||isTest) playAdhanTone();
 }
 
 async function testNotification(){
     const btn=$('btn-test-notif'); if(btn){btn.classList.add('testing'); setTimeout(()=>btn.classList.remove('testing'),1500);}
-    try{const ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')await ctx.resume();}catch(e){}
+    try{ getAudioCtx(); }catch(e){}
     if(!notifIsEffectivelyOn()&&'Notification' in window&&Notification.permission==='default') await handleMasterToggle(true);
     const prayerName=$('pill-name')?.textContent?.trim()||'Fajr'; await fireNotification(prayerName,true);
+}
+
+function printSchedule(){
+    const calendarType=S.calendarType||'gregorian';
+    const names=calendarType==='gregorian'?GMONTHS:HMONTHS;
+    const month=parseInt($('month-select').value)||CM+1, year=$('year-select').value||CY;
+    const mName=names[month-1]||'';
+    const ms=$('method-select'); const mText=ms&&ms.selectedIndex>=0?ms.options[ms.selectedIndex].text:'';
+    const loc=S.city?`${S.city}, ${S.country}`:'';
+    if($('print-month-label')) $('print-month-label').textContent=`${mName} ${year}`;
+    if($('print-loc-label')) $('print-loc-label').textContent=loc;
+    if($('print-method-label')) $('print-method-label').textContent=mText?`Method: ${mText} · Data: aladhan.com`:'';
+    if($('print-footer-text')) $('print-footer-text').textContent=`Mizan${loc?' · '+loc:''} · ${mName} ${year}`;
+    try{ window.focus(); window.print(); }catch(e){}
+}
+
+function downloadExcel(){
+    if(!currentPrayerData||!currentPrayerData.length){ alert('No schedule loaded. Load a location first.'); return; }
+    if(typeof XLSX==='undefined'){ alert('Excel library failed to load. Check your connection.'); return; }
+    const clean=t=>String(t||'').split(' ')[0];
+    const excelData=currentPrayerData.map(d=>{
+        const tm=d.timings||{};
+        return {
+            'Date':d.date&&d.date.readable?d.date.readable:'',
+            'Day':d.date&&d.date.gregorian&&d.date.gregorian.weekday?d.date.gregorian.weekday.en:'',
+            'Hijri':d.date&&d.date.hijri?`${d.date.hijri.day} ${d.date.hijri.month?d.date.hijri.month.en:''}`:'',
+            'Fajr':clean(tm.Fajr),'Sunrise':clean(tm.Sunrise),'Dhuhr':clean(tm.Dhuhr),'Asr':clean(tm.Asr),'Maghrib':clean(tm.Maghrib),'Isha':clean(tm.Isha)
+        };
+    });
+    const ws=XLSX.utils.json_to_sheet(excelData);
+    ws['!cols']=[{wch:16},{wch:12},{wch:18},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Prayer Times');
+    const citySlug=(S.city||'schedule').replace(/[^\w-]+/g,'_');
+    XLSX.writeFile(wb,`Prayer_Times_${citySlug}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 async function fetchMonthly(){
@@ -1142,8 +1217,8 @@ async function fetchMonthly(){
     const url=`https://api.aladhan.com/v1/${ep}/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&state=${encodeURIComponent(state||'')}&method=${method}`;
     const names=calendarType==='gregorian'?GMONTHS:HMONTHS; const mName=names[parseInt(month)-1]||''; $('monthly-title').textContent=`${mName} ${year}`;
     const cacheKey=`mizan_month_${year}_${month}_${ep}_${city}`; let data=null;
-    try{ const res=await fetch(url); data=await res.json(); if(data.code===200) localStorage.setItem(cacheKey,JSON.stringify(data)); }
-    catch(e){ const cached=localStorage.getItem(cacheKey); if(cached) data=JSON.parse(cached); }
+    try{ const ctrl=new AbortController(); const toId=setTimeout(()=>ctrl.abort(),12000); let res; try{ res=await fetch(url,{signal:ctrl.signal}); }finally{ clearTimeout(toId); } data=await res.json(); if(data.code===200) localStorage.setItem(cacheKey,JSON.stringify(data)); }
+    catch(e){ const cached=localStorage.getItem(cacheKey); if(cached){ const p=safeParse(cached,null); if(p&&p.data) data=p; } }
     if(data&&data.code===200&&data.data){ const filtered=data.data.filter(d=>{const n=parseInt(calendarType==='gregorian'?d.date.gregorian.day:d.date.hijri.day);return ed===32?n>=sd:n>=sd&&n<=ed;}); currentPrayerData=filtered; renderTable(filtered,calendarType); }
     else{ body.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:3rem;color:#ef4444">Network error or no data found.</td></tr>`; }
 }
@@ -1163,6 +1238,7 @@ function renderTable(arr,calType){
 }
 
 async function calcEvents(){
+    if(!todayHijri.year) await fetchTodayHijri();
     const lEl=$('events-list'), ldEl=$('events-loading'), cont=$('events-grid-container');
     const hY=todayHijri.year||Math.round((CY+(CM/12)-622)*1.0307); const curM=todayHijri.month||Math.max(1,Math.round(((CY-622)*12.3683+(CM+1))%12)||12); const curD=todayHijri.day||15;
     if($('events-year-label')) $('events-year-label').textContent=`${hY} AH / ${CY} CE`;
@@ -1184,7 +1260,7 @@ async function calcEvents(){
     results.sort((a,b)=>a.gregDate-b.gregDate); let nextIdx=-1;
     if(lEl) lEl.innerHTML=results.map((e,i)=>{
         const diff=Math.ceil((e.gregDate-now)/86400000); if(diff>=0&&nextIdx===-1) nextIdx=i; const isNext=i===nextIdx; const isPast=diff<0;
-        if(isNext){ nextEventString=`${e.name} in ${diff} day${diff===1?'':'s'}`; const el=$('next-event-disp'); if(el) el.innerHTML=`✨ ${nextEventString}`; }
+        if(isNext){ nextEventString=diff===0?`${e.name} is today`:`${e.name} in ${diff} day${diff===1?'':'s'}`; const el=$('next-event-disp'); if(el) el.innerHTML=`✨ ${escHtml(nextEventString)}`; }
         let badge=''; if(diff===0) badge=`<span class="ev-badge badge-next">Today</span>`; else if(isPast) badge=`<span class="ev-badge badge-past">${Math.abs(diff)}d ago</span>`; else if(diff<=30) badge=`<span class="ev-badge badge-soon">+${diff} days</span>`; else badge=`<span class="ev-badge" style="background:var(--surface-2);color:var(--text-3);border:1px solid var(--border-sub)">+${diff}d</span>`;
         if(isNext&&!isPast) badge=`<span class="ev-badge badge-next" style="display:flex;align-items:center;gap:4px;width:fit-content;">▶ Next Event</span>`;
         return `<div class="event-card${isNext?' is-next':''}${isPast?' is-past':''}"><div class="ev-date-block"><div class="ev-day">${e.d}</div><div class="ev-month">${HSHORT[e.m-1]}</div></div><div><div class="ev-name">${e.name}</div><div class="ev-name-ar">${e.ar}</div><div class="ev-greg">${e.gregStr}</div>${badge}</div></div>`;
@@ -1215,7 +1291,7 @@ async function loadCities(autoCity,fallback){
 }
 
 const MECCA={lat:21.4225,lng:39.8262};
-let qiblaData={userLat:null,userLng:null,bearing:null,deviceHeading:null,smoothedHeading:null,mode:'map',map:null,qiblaLine:null,orientHandler:null,orientAbsHandler:null,animFrame:null,autoMode:false,autoCurrentMode:null,autoOrientHandler:null};
+let qiblaData={userLat:null,userLng:null,bearing:null,deviceHeading:null,smoothedHeading:null,mode:'map',map:null,qiblaLine:null,orientHandler:null,orientAbsHandler:null,animFrame:null,autoMode:false,autoCurrentMode:null,autoOrientHandler:null,mapMoveHandler:null,videoStream:null};
 
 function calcQiblaBearing(lat1,lng1){
     const toRad=d=>d*Math.PI/180; const toDeg=r=>r*180/Math.PI; const dLng=toRad(MECCA.lng-lng1); const la1=toRad(lat1); const la2=toRad(MECCA.lat);
@@ -1300,7 +1376,7 @@ function startQiblaMap(){
         L.marker([MECCA.lat,MECCA.lng],{icon:meccaIcon}).addTo(map).bindPopup('Mecca');
         
         const gcCoords=getGreatCircle(qiblaData.userLat,qiblaData.userLng,MECCA.lat,MECCA.lng);
-        qiblaData.qiblaLine=L.polyline(gcCoords,{color:'var(--gold)',weight:4,opacity:0.9}).addTo(map);
+        qiblaData.qiblaLine=L.polyline(gcCoords,{color:getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#c9a84c',weight:4,opacity:0.9}).addTo(map);
         map.fitBounds(qiblaData.qiblaLine.getBounds(),{padding:[40,40]});
 
         const pointer = $('qibla-map-pointer');
@@ -1313,8 +1389,11 @@ function startQiblaMap(){
                     pointer.style.left = (pt.x - 20) + 'px'; pointer.style.top = (pt.y - 20) + 'px'; pointer.style.transform = `rotate(${h}deg)`;
                 }
             };
+            if(qiblaData.orientHandler){ window.removeEventListener('deviceorientation', qiblaData.orientHandler, true); }
             window.addEventListener('deviceorientation', handler, true); qiblaData.orientHandler = handler;
-            map.on('move', () => { const pt = map.latLngToContainerPoint(userMarker.getLatLng()); pointer.style.left = (pt.x - 20) + 'px'; pointer.style.top = (pt.y - 20) + 'px'; });
+            if(qiblaData.mapMoveHandler){ map.off('move', qiblaData.mapMoveHandler); }
+            const moveHandler = () => { const pt = map.latLngToContainerPoint(userMarker.getLatLng()); pointer.style.left = (pt.x - 20) + 'px'; pointer.style.top = (pt.y - 20) + 'px'; };
+            map.on('move', moveHandler); qiblaData.mapMoveHandler = moveHandler;
         }
     },100);
 }
@@ -1351,7 +1430,7 @@ function stopQiblaCompass() {
 
 function startQiblaCamera() {
     showQiblaState('camera'); const video = $('qibla-video'); const leftArrow = $('qibla-dir-left'); const rightArrow = $('qibla-dir-right'); const kaaba = $('qibla-ar-kaaba-fixed'); const status = $('qibla-ar-status');
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(stream => { qiblaData.videoStream = stream; video.srcObject = stream; }).catch(() => { status.textContent = 'Camera denied.'; });
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(stream => { if(qiblaData.mode!=='camera'){ stream.getTracks().forEach(t=>t.stop()); return; } qiblaData.videoStream = stream; video.srcObject = stream; }).catch(() => { if(qiblaData.mode==='camera') status.textContent = 'Camera denied.'; });
     qiblaData.smoothedHeading = null;
     const handler = e => { let h = null; if (e.webkitCompassHeading != null) h = e.webkitCompassHeading; else if (e.alpha != null) h = 360 - e.alpha; if (h != null) qiblaData.deviceHeading = h; };
     window.addEventListener('deviceorientation', handler, true); qiblaData.orientHandler = handler;
@@ -1383,7 +1462,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (d.city || d.locality) {
                     const locName = d.city || d.locality; $('city-input').value = locName;
                     const cSel = $('country-select'); let matched = false;
-                    for(let i=0; i<cSel.options.length; i++) { if(cSel.options[i].value === d.countryName || d.countryName.includes(cSel.options[i].value)) { cSel.selectedIndex = i; matched = true; break; } }
+                    for(let i=0; i<cSel.options.length; i++) { if(cSel.options[i].value && (cSel.options[i].value === d.countryName || d.countryName.includes(cSel.options[i].value))) { cSel.selectedIndex = i; matched = true; break; } }
                     if(matched) await loadStates(null, locName, false);
                     saveSettings(); alert(`Location detected: ${locName}`);
                 }
@@ -1403,6 +1482,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('npc-dismiss-btn')?.addEventListener('click',()=>$('notif-popup-overlay').classList.remove('show'));
     $('btn-save-settings').addEventListener('click',saveSettings);
     $('load-schedule-btn').addEventListener('click',fetchMonthly);
+    $('excel-btn')?.addEventListener('click',downloadExcel);
+    $('print-btn')?.addEventListener('click',printSchedule);
     
     $('btn-add-favorite').addEventListener('click',saveFav);
     $('btn-delete-favorite').addEventListener('click',delFav);
@@ -1410,6 +1491,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['top-favorites-select','monthly-favorites-select'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',e=>{if(e.target.value)applyFav(e.target.value);});});
 
     updateNotifStatusUI();
+    const shEl=$('scroll-header');
+    const onScrollHeader=()=>{
+        const show=window.innerWidth<640&&(window.scrollY||0)>140;
+        if(shEl){ shEl.classList.toggle('visible',show); shEl.setAttribute('aria-hidden',show?'false':'true'); }
+        document.body.classList.toggle('header-visible',show);
+    };
+    window.addEventListener('scroll',onScrollHeader,{passive:true});
+    window.addEventListener('resize',onScrollHeader);
+    onScrollHeader();
     $('notif-master-toggle')?.addEventListener('change', e => { handleMasterToggle(e.target.checked); });
     $('btn-test-notif')?.addEventListener('click', testNotification);
 
@@ -1417,7 +1507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     else { updateMonthYear(); populateDays(); loadFavs(); applyTheme('dark'); await firstTime(); }
     initColorCustomizer();
     
-    $$('.nav-btn').forEach(btn => { if (btn.dataset.target === 'tab-qibla') { btn.addEventListener('click', () => { if (!window._qiblaInited) { window._qiblaInited = true; initQibla(); } }); } });
+    $$('.nav-btn').forEach(btn => { if (btn.dataset.target === 'tab-qibla') { btn.addEventListener('click', () => { if (!window._qiblaInited) { window._qiblaInited = true; initQibla(); } else if (qiblaData.bearing!=null) { switchQiblaMode(qiblaData.mode||'map'); } }); } });
 
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
