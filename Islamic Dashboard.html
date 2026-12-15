@@ -9,7 +9,7 @@
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Load SheetJS for Excel Export -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" integrity="sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL" crossorigin="anonymous"></script>
     <!-- Load Google Font: Amiri -->
     <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     
@@ -612,6 +612,7 @@
     function safeParseFavArray(raw) { const v = safeParseJSON(raw, []); return Array.isArray(v) ? v.filter(f => f && typeof f === 'object') : []; }
     function safeGetItem(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function safeSetItem(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function escHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
     function updateTitle() {
         const cityInput = document.getElementById('city-input');
@@ -642,22 +643,22 @@
         if (!timeStr) return '--:--';
         let raw = timeStr.split(' ')[0];
         let [h, m] = raw.split(':');
-        let hour = parseInt(h);
-        if (isNaN(hour) || isNaN(parseInt(m)) || hour < 0 || hour > 23) return '--:--';
+        let hour = parseInt(h); let minute = parseInt(m);
+        if (isNaN(hour) || isNaN(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return '--:--';
         let suffix = hour >= 12 ? 'PM/م' : 'AM/ص';
         hour = hour % 12 || 12;
-        return `${hour}:${m} <span class="text-xs text-gray-400">${suffix}</span>`;
+        return `${hour}:${String(minute).padStart(2, '0')} <span class="text-xs text-gray-400">${suffix}</span>`;
     }
 
     function formatTime12Plain(timeStr) {
         if (!timeStr) return '--:--';
         let raw = timeStr.split(' ')[0];
         let [h, m] = raw.split(':');
-        let hour = parseInt(h);
-        if (isNaN(hour) || isNaN(parseInt(m)) || hour < 0 || hour > 23) return '--:--';
+        let hour = parseInt(h); let minute = parseInt(m);
+        if (isNaN(hour) || isNaN(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return '--:--';
         let suffix = hour >= 12 ? 'PM/م' : 'AM/ص';
         hour = hour % 12 || 12;
-        return `${hour}:${m} ${suffix}`;
+        return `${hour}:${String(minute).padStart(2, '0')} ${suffix}`;
     }
 
     function getOrdinal(n) { return n; }
@@ -819,7 +820,7 @@
                     </div>
                     <div>
                         <div class="font-bold text-gray-800 text-sm">${e.name}</div>
-                        <div class="text-xs text-gray-500 mt-0.5 font-mono" dir="ltr">${e.gregorian}</div>
+                        <div class="text-xs text-gray-500 mt-0.5 font-mono" dir="ltr">${escHtml(e.gregorian)}</div>
                         <div class="text-[10px] text-primary/80 mt-0.5">${e.hijriStr}</div>
                         ${isNext ? `<span class="inline-block text-[10px] bg-primary text-white px-2 py-0.5 rounded-full mt-1">${daysDiffStr}</span>` : ''}
                     </div>
@@ -1680,7 +1681,7 @@
             }
             // Simple mapping for weekday if needed
             const dayMap = { "Saturday": "السبت", "Sunday": "الأحد", "Monday": "الاثنين", "Tuesday": "الثلاثاء", "Wednesday": "الأربعاء", "Thursday": "الخميس", "Friday": "الجمعة" };
-            const weekdayDisp = `${weekday} / ${dayMap[weekday]||''}`;
+            const weekdayDisp = `${escHtml(weekday)} / ${dayMap[weekday]||''}`;
 
             const t = dayObj.timings;
             const isFriday = dayObj.date.gregorian.weekday.en === "Friday";

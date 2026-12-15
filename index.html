@@ -10,9 +10,9 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,400&family=Noto+Naskh+Arabic:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" integrity="sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 
     <style>
     :root {
@@ -995,7 +995,7 @@ function updateMonthYear(){
     names.forEach((n,i)=>{const o=document.createElement('option');o.value=i+1;o.textContent=n;mSel.appendChild(o);});
     ySel.innerHTML=''; let defaultMonth, defaultYear;
     if(type==='gregorian'){defaultMonth=CM+1;defaultYear=CY;}
-    else{defaultMonth=todayHijri.month||Math.max(1,Math.round(((CY-622)*12.3683+(CM+1))%12)||12);defaultYear=todayHijri.year||Math.round((CY+(CM/12)-622)*1.0307);}
+    else{ if(todayHijri.month&&todayHijri.year){defaultMonth=todayHijri.month;defaultYear=todayHijri.year;} else { try{ const hp=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'}).formatToParts(new Date(CY,CM,CD)); defaultMonth=parseInt(hp.find(p=>p.type==='month').value); defaultYear=parseInt(hp.find(p=>p.type==='year').value.replace(/[^0-9]/g,'')); }catch(e){ defaultMonth=Math.max(1,Math.round(((CY-622)*12.3683+(CM+1))%12)||12); defaultYear=Math.round((CY+(CM/12)-622)*1.0307); } } }
     const yearBase=defaultYear;
     for(let y=yearBase-5;y<=yearBase+12;y++){const o=document.createElement('option');o.value=y;o.textContent=y;ySel.appendChild(o);}
     mSel.value=pM||defaultMonth; const yNum=parseInt(pY); ySel.value=(yNum>=yearBase-5&&yNum<=yearBase+12)?pY:defaultYear;
@@ -1061,7 +1061,8 @@ function schedulePrayerNotifications(timings,timezone){
         const opts={timeZone:timezone,year:'numeric',month:'numeric',day:'numeric',hour12:false,hour:'numeric',minute:'numeric',second:'numeric'};
         const parts=new Intl.DateTimeFormat('en-US',opts).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
         const local=new Date(g('year'),g('month')-1,g('day'),ph,pm,0,0);
-        let msUntil=local-now; if(msUntil<-60000)msUntil+=86400000; if(msUntil<0)msUntil=0;
+        const pseudoNow=new Date(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'));
+        let msUntil=local-pseudoNow; if(msUntil<-60000)msUntil+=86400000; if(msUntil<0)msUntil=0;
         const id=setTimeout(()=>{ const nk=`${key}-${new Date().toDateString()}`; if(!notifiedPrayers.has(nk)){ notifiedPrayers.add(nk); fireNotification(key,false); } },msUntil);
         prayerScheduleTimeouts.push(id);
     });
@@ -1241,7 +1242,7 @@ function renderTable(arr,calType){
         if(calType==='gregorian'){dm=date.readable;ds=`${date.hijri.day} ${date.hijri.month.en}`;wk=date.gregorian.weekday.en;isToday=(date.gregorian.date===todayGreg);}
         else{dm=`${date.hijri.day} ${date.hijri.month.en} ${date.hijri.year}`;ds=date.gregorian.date;wk=date.gregorian.weekday.en;if(todayHijriStr){const rowHijriStr=`${String(parseInt(date.hijri.day)).padStart(2,'0')}-${String(parseInt(date.hijri.month.number)).padStart(2,'0')}-${date.hijri.year}`;isToday=(rowHijriStr===todayHijriStr);}else{isToday=(date.gregorian.date===todayGreg);}}
         const isFri=wk==='Friday'; const tr=document.createElement('tr'); if(isToday) tr.classList.add('is-today'); if(isFri) tr.classList.add('is-friday');
-        tr.innerHTML=`<td><div class="date-main">${dm}${isToday?` <span class="today-badge" style="font-size:0.58em;background:var(--em-glow);color:var(--em-light);padding:1px 6px;border-radius:4px;margin-left:4px;font-weight:700;">Today</span>`:''}</div><div class="date-sub">${wk} · ${ds}</div></td><td class="prayer-col">${fmtT(timings.Fajr)}</td><td class="sunrise-col">${fmtT(timings.Sunrise)}</td><td class="prayer-col">${fmtT(timings.Dhuhr)}</td><td class="prayer-col">${fmtT(timings.Asr)}</td><td class="prayer-col">${fmtT(timings.Maghrib)}</td><td class="prayer-col">${fmtT(timings.Isha)}</td>`; body.appendChild(tr);
+        tr.innerHTML=`<td><div class="date-main">${escHtml(dm)}${isToday?` <span class="today-badge" style="font-size:0.58em;background:var(--em-glow);color:var(--em-light);padding:1px 6px;border-radius:4px;margin-left:4px;font-weight:700;">Today</span>`:''}</div><div class="date-sub">${escHtml(wk)} · ${escHtml(ds)}</div></td><td class="prayer-col">${fmtT(timings.Fajr)}</td><td class="sunrise-col">${fmtT(timings.Sunrise)}</td><td class="prayer-col">${fmtT(timings.Dhuhr)}</td><td class="prayer-col">${fmtT(timings.Asr)}</td><td class="prayer-col">${fmtT(timings.Maghrib)}</td><td class="prayer-col">${fmtT(timings.Isha)}</td>`; body.appendChild(tr);
     });
 }
 
@@ -1271,7 +1272,7 @@ async function calcEvents(){
         if(isNext){ nextEventString=diff===0?`${e.name} is today`:`${e.name} in ${diff} day${diff===1?'':'s'}`; const el=$('next-event-disp'); if(el) el.innerHTML=`✨ ${escHtml(nextEventString)}`; }
         let badge=''; if(diff===0) badge=`<span class="ev-badge badge-next">Today</span>`; else if(isPast) badge=`<span class="ev-badge badge-past">${Math.abs(diff)}d ago</span>`; else if(diff<=30) badge=`<span class="ev-badge badge-soon">+${diff} days</span>`; else badge=`<span class="ev-badge" style="background:var(--surface-2);color:var(--text-3);border:1px solid var(--border-sub)">+${diff}d</span>`;
         if(isNext&&!isPast) badge=`<span class="ev-badge badge-next" style="display:flex;align-items:center;gap:4px;width:fit-content;">▶ Next Event</span>`;
-        return `<div class="event-card${isNext?' is-next':''}${isPast?' is-past':''}"><div class="ev-date-block"><div class="ev-day">${e.d}</div><div class="ev-month">${HSHORT[e.m-1]}</div></div><div><div class="ev-name">${e.name}</div><div class="ev-name-ar">${e.ar}</div><div class="ev-greg">${e.gregStr}</div>${badge}</div></div>`;
+        return `<div class="event-card${isNext?' is-next':''}${isPast?' is-past':''}"><div class="ev-date-block"><div class="ev-day">${e.d}</div><div class="ev-month">${HSHORT[e.m-1]}</div></div><div><div class="ev-name">${e.name}</div><div class="ev-name-ar">${e.ar}</div><div class="ev-greg">${escHtml(e.gregStr)}</div>${badge}</div></div>`;
     }).join('');
     if(nextIdx===-1){ nextEventString="No upcoming events"; const el=$('next-event-disp'); if(el) el.innerHTML=`✨ ${nextEventString}`; }
     if(ldEl) ldEl.classList.add('hidden'); if(cont) cont.classList.remove('hidden');
@@ -1463,6 +1464,7 @@ function stopQiblaCamera() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     fetchTodayHijri(); initTabs(); initCalPills(); initDayListeners(); initInspiration();
+    const vd=$('app-version-display'); if(vd) vd.textContent=APP_VERSION; const ad=$('app-date-display'); if(ad) ad.textContent=APP_DATE;
 
     $('btn-gps')?.addEventListener('click', async (e) => {
         const btn = e.currentTarget; if (!navigator.geolocation) return alert("Geolocation not supported."); btn.classList.add('locating');

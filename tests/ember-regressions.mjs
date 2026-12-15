@@ -140,6 +140,7 @@ const harness = `
   getAudioCtx, fireNotification, printSchedule, downloadExcel,
   loadStates, populateLoc, updateMonthYear, syncUI, startQiblaLocation,
   switchQiblaMode, handleMasterToggle, loadSettings, toggleTheme, fetchTodayHijri,
+  schedulePrayerNotifications, renderTable,
   getQibla: () => qiblaData,
   getS: () => S,
   setDateVars: (d, m, y) => { CD = d; CM = m; CY = y; },
@@ -480,6 +481,70 @@ if (T && domReadyFn) {
   sandbox.navigator.geolocation = { getCurrentPosition: (ok, err) => err({ code: 1 }) };
   await gpsHandler({ currentTarget: els['btn-gps'] });
   check('G4 GPS failure alert', gpsAlerts.includes('Location detection failed.'));
+}
+
+// ---------- Third pass (H): targeted buildability/README/security/prayer checks ----------
+check('H1 schedule uses prayer-wall pseudoNow', newHtml.includes('const pseudoNow=') && newHtml.includes('local-pseudoNow'));
+check('H2 hijri fallback uses Intl umalqura', newHtml.includes('islamic-umalqura'));
+check('H3 canonical renderTable escapes API strings', newHtml.includes('escHtml(dm)') && newHtml.includes('escHtml(wk)') && newHtml.includes('escHtml(ds)') && newHtml.includes('escHtml(e.gregStr)'));
+check('H3 legacy escapes API strings', oldHtml.includes('function escHtml') && oldHtml.includes('escHtml(weekday)') && oldHtml.includes('escHtml(e.gregorian)'));
+check('H3 legacy minute guards and numeric rebuild', (oldHtml.match(/minute > 59/g) || []).length >= 2 && (oldHtml.match(/String\(minute\)\.padStart\(2, '0'\)/g) || []).length === 2);
+check('H4 canonical SRI on pinned CDN assets', newHtml.includes('sha384-QCIdq2UMVEoSRhR3ZWZwdz2') && newHtml.includes('sha384-sHL9NAb7lN7rfvG5lfHpm643X') && newHtml.includes('sha384-NElt3Op+9NBMCYaef5HxeJmU4X') && (newHtml.match(/integrity="sha384-/g) || []).length === 3);
+check('H4 legacy SRI on SheetJS', oldHtml.includes('sha384-QCIdq2UMVEoSRhR3ZWZwdz2'));
+check('H5 version footer populated', newHtml.includes('vd.textContent=APP_VERSION') && newHtml.includes('ad.textContent=APP_DATE'));
+let readme = ''; try { readme = readFileSync(join(root, 'README.md'), 'utf8'); } catch (e) {}
+check('H6 README exists and names canonical file', readme.includes('index.html'));
+check('H6 README serve and test instructions', readme.includes('python3 -m http.server') && readme.includes('node tests/ember-regressions.mjs'));
+check('H6 README names legacy file', readme.includes('Islamic Dashboard.html'));
+
+if (T) {
+  // H1: a prayer 90 minutes ahead on the Tokyo wall clock must be scheduled
+  // ~90 minutes out regardless of the browser timezone (pre-fix it was off
+  // by the browser-vs-city offset, ~14h in the probe on this machine).
+  const tParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false }).formatToParts(new Date());
+  const tg = t => parseInt(tParts.find(p => p.type === t).value);
+  const tPseudo = new Date(tg('year'), tg('month') - 1, tg('day'), tg('hour'), tg('minute') + 90, 0, 0);
+  const tHhmm = `${String(tPseudo.getHours()).padStart(2, '0')}:${String(tPseudo.getMinutes()).padStart(2, '0')}`;
+  const tTimings = { Fajr: tHhmm, Dhuhr: tHhmm, Asr: tHhmm, Maghrib: tHhmm, Isha: tHhmm };
+  const tStart = fakeTimers.length;
+  T.schedulePrayerNotifications(tTimings, 'Asia/Tokyo');
+  const tGot = fakeTimers[tStart] && fakeTimers[tStart].ms;
+  const tWant = 90 * 60000 - tg('second') * 1000;
+  check(`H1 cross-tz schedule ~90min (got ${tGot}, want ~${tWant})`, typeof tGot === 'number' && Math.abs(tGot - tWant) < 120000);
+}
+if (T) {
+  // H2: without API hijri data, the Hijri defaults must be the real
+  // Umm al-Qura month/year (known vectors: 2026-02-18 = 1 Ramadan 1447;
+  // 2026-12-15 = 6 Rajab 1448). The old formula gave month 2 and 1.
+  T.setHijri({ day: null, month: null, year: null });
+  T.setS({ calendarType: 'hijri' });
+  const mkSel = id => { const e = faithfulSelect(); els[id] = e; return e; };
+  let mEl = mkSel('month-select'), yEl = mkSel('year-select');
+  T.setDateVars(18, 1, 2026);
+  T.updateMonthYear();
+  eq('H2 hijri default month 2026-02-18', mEl.value, '9');
+  eq('H2 hijri default year 2026-02-18', yEl.value, '1447');
+  mEl = mkSel('month-select'); yEl = mkSel('year-select');
+  T.setDateVars(15, 11, 2026);
+  T.updateMonthYear();
+  eq('H2 hijri default month 2026-12-15', mEl.value, '7');
+  eq('H2 hijri default year 2026-12-15', yEl.value, '1448');
+  const nowD3 = new Date(); T.setDateVars(nowD3.getDate(), nowD3.getMonth(), nowD3.getFullYear());
+}
+if (T) {
+  // H3: API-supplied date strings must not reach innerHTML raw.
+  const origCE = sandbox.document.createElement; const trs = [];
+  sandbox.document.createElement = (tag) => { const e = origCE(tag); if (tag === 'tr') trs.push(e); return e; };
+  T.setDateVars(15, 11, 2026); T.setHijri({ day: 6, month: 7, year: 1448 }); T.setS({ calendarType: 'gregorian' });
+  T.renderTable([{ date: { readable: '<img src=x onerror=alert(1)>', gregorian: { weekday: { en: '<b>Friday</b>' }, date: '15-12-2026' }, hijri: { day: '6', month: { en: '<svg onload=alert(2)>' }, year: '1448' } }, timings: { Fajr: '05:00', Sunrise: '06:00', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:30', Isha: '19:00' } }], 'gregorian');
+  sandbox.document.createElement = origCE;
+  const rowHtml3 = trs.map(t => t.innerHTML).join('');
+  check('H3 renderTable escapes readable', !rowHtml3.includes('<img') && rowHtml3.includes('&lt;img'));
+  check('H3 renderTable escapes weekday and hijri month', !rowHtml3.includes('<b>') && !rowHtml3.includes('<svg') && rowHtml3.includes('&lt;b&gt;'));
+}
+if (T) {
+  eq('H5 version displayed', els['app-version-display'] && els['app-version-display'].textContent, '1.5.2');
+  eq('H5 date displayed', els['app-date-display'] && els['app-date-display'].textContent, '2026-04-13');
 }
 
 console.log(`\nember-regressions: ${passed} passed, ${failed} failed (${passed + failed} checks)`);

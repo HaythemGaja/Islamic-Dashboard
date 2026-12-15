@@ -523,3 +523,182 @@ pre-fix copies used for the negative control live outside the tree in
 `/tmp/secondpass-prefix` and are not part of the deliverable. Git was not
 committed, pushed, or otherwise touched (this workspace copy has no `.git`
 metadata).
+
+---
+
+# Third pass — 2026-12-15 (targeted: buildability, README, security/prayer correctness)
+
+Scope: only the pass-3 themes — clean-checkout buildability, README
+accuracy, and security/correctness of the prayer-time computation.
+Pass 1–2 fixes (F/G/L) were not redone. Baseline at the start of this
+pass: `node tests/ember-regressions.mjs` reported 137 passed, 0 failed.
+There are no exported/native components in this tree to audit (static
+web pages only: no Android/iOS/Electron project files, no app
+manifest), so the exported surface reviewed here is the CDN assets and
+the legacy file's popup window. No redesign, no new features, and no
+removals.
+
+## Fixes
+
+- **H1. Prayer alerts fired at the browser's wall time, not the city's.**
+  `schedulePrayerNotifications()` (canonical) built the prayer instant
+  from the prayer-timezone wall parts but subtracted the real `now`, so
+  the delay was off by the browser-vs-city timezone difference whenever
+  they differed (a favorite or searched city abroad). Probe evidence
+  (sandbox, browser tz America/Indianapolis, target 90 minutes ahead on
+  the Asia/Tokyo wall clock): scheduled 55,793,794 ms, want ~5,394,000
+  ms — off by ~14 hours. The delay is now computed against a pseudo-now
+  built from the same prayer-timezone parts, matching the countdown
+  tick's existing wall-clock model (post-fix probe: 5,369,000 ms).
+  Caveat: this keeps the countdown's wall-clock semantics, so an
+  interval spanning the prayer city's DST transition can still be off
+  by the transition hour; it now at least fires when the displayed
+  countdown reaches zero.
+- **H2. Hijri default month/year formula was wrong most of the year.**
+  When the `gToH` result was not yet in, `updateMonthYear()` fell back
+  to `Math.round(((CY-622)*12.3683+(CM+1))%12)`, which cannot track the
+  Hijri month within a Gregorian year. Evidence: against
+  `Intl` islamic-umalqura on weekly samples across 2024–2030, the
+  formula month mismatched in 336/336 samples and the year in 16/336
+  (e.g. Dec 2026: formula month 1, real month 7). The fallback is now
+  the same `Intl` islamic-umalqura computation the legacy file already
+  uses, with the old formula kept only inside `catch`. API data still
+  takes precedence when present. Test vectors (both `islamic` and
+  `islamic-umalqura` agree): 2026-02-18 = Ramadan 1447, 2026-12-15 =
+  Rajab 1448.
+- **H3. API date strings reached `innerHTML` unescaped (both files).**
+  Canonical `renderTable()` interpolated the API `readable` date,
+  weekday, and Hijri month names raw (sandbox probe with API-shaped
+  hostile fields produced raw `<img`/`<svg`/`<b>` tags in the row);
+  `calcEvents()` did the same with the API Gregorian string. All four
+  now go through the existing `escHtml()`; valid data renders
+  identically. Legacy file had no `escHtml` and three sinks of the same
+  class: added the helper and escaped the weekday display and the
+  events Gregorian string. Legacy `formatTime12()`/`formatTime12Plain()`
+  also passed the raw minute substring into `innerHTML` and accepted
+  minute 60 (probe: `12:60` rendered as `12:60 PM/م`;
+  `05:05<img …>` injected the tag; `05:5` rendered unpadded). They now
+  guard minute 0–59 and rebuild the minute numerically, zero-padded —
+  the same guards the canonical `fmtT` got in G9.
+- **H4. Pinned CDN assets had no SRI.** The version-pinned SheetJS and
+  Leaflet script/style URLs in `index.html` (and SheetJS in the legacy
+  file) now carry `integrity="sha384-…"` plus
+  `crossorigin="anonymous"`. Hashes were computed from the downloaded
+  bytes twice (identical redownloads), both CDNs serve
+  `Access-Control-Allow-Origin: *` (verified), and a Python
+  `hashlib`/`base64` cross-check confirms the values in the files. One
+  trap caught by that cross-check: the first computed digests were hex
+  strings, which browsers would reject (and block the assets) — they
+  were replaced with the correct base64 SRI values before finishing.
+- **H5. Settings footer version was blank.** `APP_VERSION`/`APP_DATE`
+  were declared and the footer elements existed, but nothing ever
+  assigned them (one occurrence each in the file: the markup), so every
+  user saw "Version ·" with nothing after it. The startup handler now
+  populates both elements (guarded).
+- **H6. No README existed.** A clean checkout had two HTML files (one
+  with a space in its name), no statement of which is current, and no
+  run or test instructions. Added `README.md` at the repo root, written
+  only from what the code does: `index.html` is canonical (v1.5.2);
+  serve the folder statically (`python3 -m http.server 8000` example);
+  internet is required for the named APIs/CDNs; geolocation, camera,
+  and notifications need a secure context (https or localhost);
+  settings live in `localStorage` only; the legacy file is the older
+  Tailwind implementation and is URL-encoded as
+  `Islamic%20Dashboard.html`; tests run via
+  `node tests/ember-regressions.mjs`. It deliberately does not claim
+  installability/offline use (see N19).
+
+Checked and not a defect: the Aladhan `timingsByCity` date needs no
+zero-padding — live probes with `5-4-2026` and `05-04-2026` returned
+identical 200 responses, so the unpadded dates in both files were left
+alone. The legacy popup's `document.write` was also reviewed: only
+internal strings reach it (hardcoded prayer names and the now
+numeric-rebuilt `formatTime12Plain` output).
+
+## Tests and exact results (third pass)
+
+No build command exists in this tree (unchanged); the regression file
+is the verification. All run on this machine (Node v24.21.0,
+Python 3.14.4):
+
+- `node tests/ember-regressions.mjs` (from `Islamic-Dashboard/`):
+  **`157 passed, 0 failed (157 checks)`**, exit 0. Original 137 plus
+  20 new: 11 static (H1 pseudoNow, H2 Intl fallback, H3 escaping and
+  legacy minute guards, H4 SRI values/counts, H5 wiring, H6 README
+  presence/instructions) and 9 functional in the stubbed `vm` sandbox
+  (H1 Tokyo +90-minute schedule, H2 four default month/year checks,
+  H3 hostile-field `renderTable`, H5 version/date text after the real
+  `DOMContentLoaded` handler).
+- Negative control: the extended test file run against pre-fix copies
+  in `/tmp/pre3`: **139 passed, 18 failed (157 checks)**. 18 of the 20
+  new checks fail there (the two H2 year checks already held on the
+  old formula for those dates), including
+  `H1 cross-tz schedule (got 55765292, want ~5366000)`,
+  `H2 hijri default month 2026-12-15 (got "1", want "7")`, and
+  `H5 version displayed (got undefined)`.
+- Clean-copy check: the whole tree copied to `/tmp/clean3` (outside
+  the workspace) and tested/served from there: tests again
+  **157 passed, 0 failed**; static serving returned
+  `GET /index.html` 200 (139149 bytes),
+  `GET /Islamic%20Dashboard.html` 200 (93268 bytes),
+  `GET /README.md` 200 (2503 bytes). Static serving only.
+- `node --check` on each extracted inline script: 3/3 OK. HTML
+  tag-balance parse: both files balanced, 0 errors, 0 unclosed.
+- Secret-pattern scan (api-key/password/secret/private-key patterns)
+  across both HTML files, README, and tests: no credential matches.
+
+## Found, not fixed (third pass)
+
+- **N19. Install/offline cannot happen as shipped (canonical).**
+  Settings has an "Install App" section (`display:none` until a
+  `beforeinstallprompt` event) promising "quick offline access", but
+  the tree ships no web app manifest and registers no service worker,
+  so the prompt cannot fire for this page and nothing works offline.
+  Adding a manifest, icons, and a service worker is new-feature
+  territory beyond this pass's bar, so it is documented instead; the
+  new README states the non-installable position plainly.
+- **N20. SRI is not possible for every CDN asset.** The legacy file's
+  Tailwind runtime (`cdn.tailwindcss.com`) is unpinned and its bytes
+  are not stable enough to pin a hash, and Google Fonts CSS is
+  generated per request in both files. Those remain unpinned; only
+  the pinned-version assets got SRI (H4). The legacy notification icon
+  image (flaticon URL) is likewise left unpinned.
+- **N21. Malformed timing objects still break the countdowns.**
+  Canonical `schedulePrayerNotifications()`/`startCountdown()` call
+  `timings[key].split(...)` unguarded, so a 200 response missing a
+  prayer key throws and the countdown never starts (the daily list
+  itself renders through the guarded `fmtT`). Legacy `cleanTime()`
+  returns the raw string, so a malformed time becomes `Invalid Date`
+  in its countdown. There is no correct fallback prayer time to
+  substitute, and the live Aladhan shape was verified to include all
+  six prayers, so this is recorded rather than padded with invented
+  defaults. Pass-2 items N12/N14 (browser-date requests, tomorrow's
+  Fajr at today's time) also remain as previously recorded.
+
+## Unverified (third pass, plainly)
+
+- **Still no browser or device run.** H1 is pinned with stubbed timers
+  in the sandbox (the captured delay), not by a real alarm firing in a
+  foreign timezone; SRI blocking/acceptance was not observed in a
+  browser — the hashes were verified by two independent downloads, a
+  Python cross-check, and observed CORS headers, but no browser
+  enforced them here. README feature claims are from reading the code,
+  not from exercising the page.
+- Live calls this pass were limited to the evidence probes above
+  (Aladhan timings shape/padding, CDN downloads and headers). No
+  geolocation, camera, compass, notification permission, or print
+  flow was exercised live.
+- First- and second-pass unverified items carry over unchanged.
+
+## Removals disclosure (third pass)
+
+None. No files were deleted and no UI content, features, or settings
+were removed from either HTML file. Additions: `README.md`, the
+`pseudoNow` delay computation, the Intl Hijri fallback, `escHtml`
+escaping at the H3 sinks, SRI attributes on four pinned CDN tags, the
+version-footer assignments, legacy `escHtml`/minute guards, 20 new
+checks plus `schedulePrayerNotifications`/`renderTable` harness
+exports, and this section. Pre-fix copies for the negative control
+live outside the tree in `/tmp/pre3` and are not part of the
+deliverable. Git was not committed, pushed, or otherwise touched
+(this workspace copy has no `.git` metadata).
