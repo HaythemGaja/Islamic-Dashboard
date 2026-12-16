@@ -9,10 +9,11 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a84c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/%3E%3C/svg%3E">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,400&family=Noto+Naskh+Arabic:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js" integrity="sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL" crossorigin="anonymous"></script>
+    <!-- SheetJS (944KB) loads lazily on first Excel export; see ensureXLSX() — keeps its SRI hash there. -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" defer></script>
 
     <style>
     :root {
@@ -21,7 +22,7 @@
         --border: rgba(201,168,76,0.25); --border-sub: rgba(255,255,255,0.08);
         --text: #ffffff; --text-2: #cbd5e1; --text-3: #94a3b8;
         --shadow: 0 4px 32px rgba(0,0,0,0.4); --shadow-g: 0 0 40px rgba(201,168,76,0.08);
-        --ticker-bg: #1a1d29; --ticker-fade: #1a1d29; --nav-bg: rgba(35,39,54,0.97); --nav-border: rgba(201,168,76,0.25); --nav-active: var(--gold); --nav-dim: #64748b; --pat-op: 0.06;
+        --ticker-bg: #1a1d29; --ticker-fade: #1a1d29; --nav-bg: rgba(35,39,54,0.97); --nav-border: rgba(201,168,76,0.25); --nav-active: var(--gold); --nav-dim: #94a3b8; --pat-op: 0.06;
     }
     [data-theme="light"] {
         --bg: #f8fafc; --bg-2: #f1f5f9; --bg-3: #e2e8f0; --surface: #ffffff; --surface-2: #f8fafc;
@@ -58,6 +59,7 @@
     .theme-btn:hover { border-color:var(--gold); box-shadow:0 0 10px rgba(201,168,76,0.2); }
     .fav-mini { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:0.3rem 0.6rem; color:var(--text); font-family:'Crimson Pro',serif; font-size:0.78rem; outline:none; cursor:pointer; max-width:155px; -webkit-appearance:none; appearance:none; }
     .fav-mini option { background:var(--bg-2); color:var(--text); }
+    .fav-mini:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
     .bottom-nav { position:fixed; bottom:0; left:0; right:0; z-index:50; background:var(--nav-bg); border-top:1px solid var(--nav-border); backdrop-filter:blur(18px); padding-bottom:env(safe-area-inset-bottom); }
     .bottom-nav-inner { display:flex; max-width:600px; margin:0 auto; padding:0 0.5rem; justify-content: space-around;}
     .nav-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:9px 12px; background:none; border:none; color:var(--nav-dim); cursor:pointer; transition:color 0.2s; font-family:'Crimson Pro',serif; position:relative; }
@@ -73,7 +75,7 @@
     .loading-blk { display:flex; align-items:center; justify-content:center; gap:0.5rem; padding:2rem 1rem; color:var(--text-3); font-size:0.85rem; text-align:center; }
     .spin { animation:spin 1s linear infinite; }
     @keyframes spin { to { transform:rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation:none; } .ticker-track,.alarm-icon,.npc-mosque,.qibla-auto-dot,.qibla-ar-dir-arrow.visible,.qibla-ar-kaaba-fixed.aligned,.btn-gps.locating,.btn-test-notif.testing,.tab-content,.alarm-box,.loc-box,.notif-popup-overlay.show { animation:none; } html { scroll-behavior:auto; } }
     .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:var(--shadow),var(--shadow-g); position:relative; }
     .card::before { content:''; position:absolute; inset:0; background:linear-gradient(160deg,rgba(201,168,76,0.025) 0%,transparent 50%); pointer-events:none; }
     .card-header { padding:1.3rem 1.5rem 1rem; border-bottom:1px solid var(--border); background:linear-gradient(180deg,rgba(201,168,76,0.04) 0%,transparent 100%); }
@@ -186,6 +188,7 @@
     .tok::after { content:''; position:absolute; width:16px; height:16px; left:2px; top:2px; background:var(--text-3); border-radius:50%; transition:all 0.3s; }
     .tog input:checked + .tok { background:var(--em-glow); border-color:var(--em-light); }
     .tog input:checked + .tok::after { transform:translateX(20px); background:var(--em-light); }
+    .tog input:focus-visible + .tok { outline:2px solid var(--gold); outline-offset:2px; }
     .btn-save { width:100%; background:linear-gradient(135deg,var(--emerald) 0%,var(--em-light) 100%); color:white; border:none; padding:0.82rem; border-radius:10px; font-family:'Crimson Pro',serif; font-size:1rem; font-weight:600; cursor:pointer; letter-spacing:0.04em; transition:all 0.2s; box-shadow:0 4px 18px rgba(34,197,94,0.2); display: flex; align-items: center; justify-content: center; gap: 6px; }
     .btn-save:hover { opacity:0.9; transform:translateY(-1px); }
     .btn-sm { background:rgba(201,168,76,0.1); border:1px solid rgba(201,168,76,0.28); color:var(--gold-light); padding:0.42rem 0.8rem; display: flex; align-items: center; gap: 4px; border-radius:8px; font-family:'Crimson Pro',serif; font-size:0.82rem; cursor:pointer; transition:all 0.2s; white-space:nowrap; }
@@ -288,6 +291,7 @@
     .nmc-knob { width: 22px; height: 22px; background: #ef4444; border-radius: 50%; position: absolute; left: 3px; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), background 0.3s; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
     .nmc-toggle-wrap input:checked + .nmc-track { background: var(--em-glow); border-color: rgba(34,197,94,0.6); }
     .nmc-toggle-wrap input:checked + .nmc-track .nmc-knob { transform: translateX(26px); background: var(--em-light); }
+    .nmc-toggle-wrap input:focus-visible + .nmc-track { outline:2px solid var(--gold); outline-offset:2px; }
     .nmc-toggle-wrap.blocked { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
     .btn-test-notif { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: rgba(201,168,76,0.08); border: 1px solid rgba(201,168,76,0.25); color: var(--gold-light); padding: 0.7rem 1rem; border-radius: 10px; font-family: 'Crimson Pro', serif; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; font-weight: 600; }
     .btn-test-notif:hover { background: rgba(201,168,76,0.16); }
@@ -414,7 +418,7 @@
 
 <div class="ticker-bar no-print"><div id="ticker-track" class="ticker-track">Loading prayer times…</div></div>
 
-<div id="alarm-modal" class="modal-ov">
+<div id="alarm-modal" class="modal-ov" role="dialog" aria-modal="true" aria-labelledby="modal-prayer-name">
     <div class="alarm-box">
         <button class="close-x" id="modal-close-x" aria-label="Close"><svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         <span class="alarm-icon"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2l-1 2v4H6l-2 2v12h16V10l-2-2H13V4l-1-2z"/><path d="M12 12a3 3 0 0 0-3 3v7h6v-7a3 3 0 0 0-3-3z"/></svg></span>
@@ -425,7 +429,7 @@
     </div>
 </div>
 
-<div id="location-confirm-modal" class="modal-ov">
+<div id="location-confirm-modal" class="modal-ov" role="dialog" aria-modal="true" aria-label="Confirm location">
     <div class="loc-box">
         <div class="loc-h"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Confirm Location</div>
         <p style="font-size:0.8rem;color:var(--text-3);">We detected your location as:</p>
@@ -445,7 +449,7 @@
         </div>
         <div class="header-right">
             <div style="text-align:right;"><div id="header-location">Set location</div><div id="header-hijri">—</div></div>
-            <select id="top-favorites-select" class="fav-mini"><option value="">Favorites…</option></select>
+            <select id="top-favorites-select" class="fav-mini" aria-label="Favorites"><option value="">Favorites…</option></select>
             <button class="theme-btn" id="theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme">
                 <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             </button>
@@ -532,11 +536,11 @@
                     <div class="ctrl-group" style="grid-column:1/-1;flex-direction:row;align-items:center;gap:0.75rem;flex-wrap:wrap;padding-bottom:0.5rem;border-bottom:1px solid var(--border-sub);margin-bottom:0.2rem;">
                         <div class="cal-system-toggle"><label>Calendar:</label><div class="cal-pill-group" id="cal-system-pills"><button class="cal-pill active" data-cal="gregorian">Gregorian</button><button class="cal-pill" data-cal="hijri">Hijri</button></div></div>
                     </div>
-                    <div class="ctrl-group"><label class="ctrl-label">Month</label><select class="ctrl-select" id="month-select"></select></div>
-                    <div class="ctrl-group"><label class="ctrl-label">Year</label><select class="ctrl-select" id="year-select"></select></div>
-                    <div class="ctrl-group"><label class="ctrl-label">From Day</label><select class="ctrl-select" id="start-day-select"></select></div>
-                    <div class="ctrl-group"><label class="ctrl-label">To Day</label><select class="ctrl-select" id="end-day-select"></select></div>
-                    <div class="ctrl-group"><label class="ctrl-label">Favorites</label><select class="ctrl-select" id="monthly-favorites-select"><option value="">Quick load…</option></select></div>
+                    <div class="ctrl-group"><label class="ctrl-label" for="month-select">Month</label><select class="ctrl-select" id="month-select"></select></div>
+                    <div class="ctrl-group"><label class="ctrl-label" for="year-select">Year</label><select class="ctrl-select" id="year-select"></select></div>
+                    <div class="ctrl-group"><label class="ctrl-label" for="start-day-select">From Day</label><select class="ctrl-select" id="start-day-select"></select></div>
+                    <div class="ctrl-group"><label class="ctrl-label" for="end-day-select">To Day</label><select class="ctrl-select" id="end-day-select"></select></div>
+                    <div class="ctrl-group"><label class="ctrl-label" for="monthly-favorites-select">Favorites</label><select class="ctrl-select" id="monthly-favorites-select"><option value="">Quick load…</option></select></div>
                     <div class="ctrl-group" style="justify-content:flex-end; gap:0.4rem; flex-direction:row; align-items:flex-end;">
                         <button class="btn-today" id="today-btn" onclick="jumpToToday()"><svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Today</button>
                         <button class="btn-update" id="load-schedule-btn"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg> Update</button>
@@ -596,7 +600,7 @@
                 <div class="settings-section">
                     <h3>Favorites</h3>
                     <div class="fav-bar">
-                        <label class="ctrl-label">Saved Locations</label>
+                        <label class="ctrl-label" for="favorites-select">Saved Locations</label>
                         <div class="fav-bar-row">
                             <select class="ctrl-select" id="favorites-select" style="flex:1"><option value="">Select location…</option></select>
                             <button class="btn-sm" id="btn-add-favorite"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Save</button>
@@ -607,10 +611,10 @@
                 <div class="settings-section">
                     <h3>Location</h3>
                     <div class="s2">
-                        <div><label class="field-label">Country</label><select class="ctrl-select" id="country-select" style="width:100%"><option value="" disabled selected>Loading…</option></select></div>
-                        <div><label class="field-label">State</label><select class="ctrl-select" id="state-select" style="width:100%"><option value="">Select</option></select></div>
+                        <div><label class="field-label" for="country-select">Country</label><select class="ctrl-select" id="country-select" style="width:100%"><option value="" disabled selected>Loading…</option></select></div>
+                        <div><label class="field-label" for="state-select">State</label><select class="ctrl-select" id="state-select" style="width:100%"><option value="">Select</option></select></div>
                         <div style="grid-column:1/-1;display:flex;gap:0.5rem;align-items:flex-end;">
-                            <div style="flex:1;"><label class="field-label">City</label><input type="text" class="ctrl-input" id="city-input" list="cities-datalist" placeholder="Select city…" autocomplete="off"><datalist id="cities-datalist"></datalist></div>
+                            <div style="flex:1;"><label class="field-label" for="city-input">City</label><input type="text" class="ctrl-input" id="city-input" list="cities-datalist" placeholder="Select city…" autocomplete="off"><datalist id="cities-datalist"></datalist></div>
                             <button class="btn-gps" id="btn-gps" title="Locate Me" aria-label="Detect my location"><svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-14 0c0 4.5 7 11 7 11s7-6.5 7-11Z"/></svg></button>
                         </div>
                     </div>
@@ -619,12 +623,12 @@
                     <h3>Calculation</h3>
                     <div class="s2">
                         <div>
-                            <label class="field-label">Method</label>
+                            <label class="field-label" for="method-select">Method</label>
                             <select class="ctrl-select" id="method-select" style="width:100%">
                                 <option value="2">ISNA (N. America)</option><option value="3">Muslim World League</option><option value="5">Egyptian Authority</option><option value="4">Umm al-Qura, Makkah</option><option value="1">Karachi</option><option value="7">Tehran</option><option value="0">Shia Ithna-Ashari</option><option value="8">Gulf Region</option><option value="9">Kuwait</option><option value="10">Qatar</option><option value="16">Dubai</option><option value="13">Turkey</option><option value="12">France</option><option value="14">Russia</option>
                             </select>
                         </div>
-                        <div><label class="field-label">Calendar Display</label><select class="ctrl-select" id="calendar-type-select" style="width:100%"><option value="gregorian">Gregorian</option><option value="hijri">Hijri</option></select></div>
+                        <div><label class="field-label" for="calendar-type-select">Calendar Display</label><select class="ctrl-select" id="calendar-type-select" style="width:100%"><option value="gregorian">Gregorian</option><option value="hijri">Hijri</option></select></div>
                     </div>
                 </div>
                 <div class="settings-section">
@@ -634,7 +638,7 @@
                         <div class="color-cust-title"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2.69l5.66 4.2c1.44 1.06 2.34 2.76 2.34 4.54V21H4v-9.57c0-1.78.9-3.48 2.34-4.54L12 2.69z"/><path d="M12 2.69V21"/></svg> Advanced Tuning</div>
                         <div style="margin-top:0.5rem;margin-bottom:1.2rem;"><div class="field-label" style="margin-bottom:0.5rem;">Presets</div><div class="theme-presets-grid" id="theme-presets-container" style="display:flex;gap:0.5rem;overflow-x:auto;"></div></div>
                         <div class="color-cust-grid">
-                            <div class="color-cust-row"><label class="color-cust-label">Bg</label><input type="color" class="color-swatch" data-var="--bg"></div><div class="color-cust-row"><label class="color-cust-label">Sec Bg</label><input type="color" class="color-swatch" data-var="--bg-2"></div><div class="color-cust-row"><label class="color-cust-label">Tertiary Bg</label><input type="color" class="color-swatch" data-var="--bg-3"></div><div class="color-cust-row"><label class="color-cust-label">Card Surface</label><input type="color" class="color-swatch" data-var="--surface"></div><div class="color-cust-row"><label class="color-cust-label">Alt Surface</label><input type="color" class="color-swatch" data-var="--surface-2"></div><div class="color-cust-row"><label class="color-cust-label">Accent</label><input type="color" class="color-swatch" data-var="--gold"></div><div class="color-cust-row"><label class="color-cust-label">Highlight</label><input type="color" class="color-swatch" data-var="--em-light"></div><div class="color-cust-row"><label class="color-cust-label">Primary Text</label><input type="color" class="color-swatch" data-var="--text"></div><div class="color-cust-row"><label class="color-cust-label">Secondary Text</label><input type="color" class="color-swatch" data-var="--text-2"></div><div class="color-cust-row"><label class="color-cust-label">Muted Text</label><input type="color" class="color-swatch" data-var="--text-3"></div>
+                            <div class="color-cust-row"><label class="color-cust-label">Bg</label><input type="color" class="color-swatch" data-var="--bg" aria-label="Bg color"></div><div class="color-cust-row"><label class="color-cust-label">Sec Bg</label><input type="color" class="color-swatch" data-var="--bg-2" aria-label="Sec Bg color"></div><div class="color-cust-row"><label class="color-cust-label">Tertiary Bg</label><input type="color" class="color-swatch" data-var="--bg-3" aria-label="Tertiary Bg color"></div><div class="color-cust-row"><label class="color-cust-label">Card Surface</label><input type="color" class="color-swatch" data-var="--surface" aria-label="Card Surface color"></div><div class="color-cust-row"><label class="color-cust-label">Alt Surface</label><input type="color" class="color-swatch" data-var="--surface-2" aria-label="Alt Surface color"></div><div class="color-cust-row"><label class="color-cust-label">Accent</label><input type="color" class="color-swatch" data-var="--gold" aria-label="Accent color"></div><div class="color-cust-row"><label class="color-cust-label">Highlight</label><input type="color" class="color-swatch" data-var="--em-light" aria-label="Highlight color"></div><div class="color-cust-row"><label class="color-cust-label">Primary Text</label><input type="color" class="color-swatch" data-var="--text" aria-label="Primary Text color"></div><div class="color-cust-row"><label class="color-cust-label">Secondary Text</label><input type="color" class="color-swatch" data-var="--text-2" aria-label="Secondary Text color"></div><div class="color-cust-row"><label class="color-cust-label">Muted Text</label><input type="color" class="color-swatch" data-var="--text-3" aria-label="Muted Text color"></div>
                         </div>
                         <div class="color-cust-actions"><button class="btn-cust-reset" id="btn-reset-colors"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg> Clear Colors</button></div>
                     </div>
@@ -662,7 +666,7 @@
 
 <nav class="bottom-nav no-print" role="navigation" aria-label="Main navigation">
     <div class="bottom-nav-inner">
-        <button class="nav-btn active" data-target="tab-daily">
+        <button class="nav-btn active" data-target="tab-daily" aria-current="page">
             <svg class="nav-icon svg-icon" viewBox="0 0 24 24"><path d="M12 2l-1 2v4H6l-2 2v12h16V10l-2-2H13V4l-1-2z"/><path d="M12 12a3 3 0 0 0-3 3v7h6v-7a3 3 0 0 0-3-3z"/></svg>
             <span class="nav-label">Daily</span>
         </button>
@@ -805,11 +809,11 @@ function initColorCustomizer(){
                 S.customColors[S.theme]['--border']=borderStr;
             }
         });
-        input.addEventListener('change',saveSettings);
+        input.addEventListener('change',()=>{ safeSetItem('islamic_dashboard_settings',JSON.stringify(S)); });
     });
     $('btn-reset-colors')?.addEventListener('click', () => {
         if(confirm('Are you sure you want to clear your custom colors?')){
-            clearInlineColors(); S.customColors[S.theme]={}; saveSettings(); applyCustomColors();
+            clearInlineColors(); S.customColors[S.theme]={}; safeSetItem('islamic_dashboard_settings',JSON.stringify(S)); applyCustomColors();
         }
     });
 }
@@ -818,8 +822,8 @@ function initTabs(){
     $$('.nav-btn').forEach(btn=>{
         btn.addEventListener('click', () => {
             if(btn.dataset.target!=='tab-qibla' && window._qiblaInited){ stopAutoMode(); stopQiblaCamera(); stopQiblaCompass(); if(qiblaData.animFrame){ cancelAnimationFrame(qiblaData.animFrame); qiblaData.animFrame=null; } }
-            $$('.nav-btn').forEach(b=>b.classList.remove('active'));
-            btn.classList.add('active');
+            $$('.nav-btn').forEach(b=>{b.classList.remove('active'); if(b.removeAttribute)b.removeAttribute('aria-current');});
+            btn.classList.add('active'); btn.setAttribute('aria-current','page');
             $$('.tab-content').forEach(c=>c.classList.add('hidden'));
             $(btn.dataset.target).classList.remove('hidden');
         });
@@ -911,7 +915,7 @@ async function applyFav(idx){
 }
 
 async function firstTime(){
-    const modal=$('location-confirm-modal'); modal.classList.add('show');
+    const modal=$('location-confirm-modal'); modal.classList.add('show'); const eb=$('btn-deny-loc'); if(eb&&eb.focus)eb.focus();
     try {
         const res=await fetch('https://get.geojs.io/v1/ip/geo.json'); const data=await res.json();
         if(data&&data.city){
@@ -946,13 +950,20 @@ function syncCalPills(){
     $$('#cal-system-pills .cal-pill').forEach(b=>{ b.classList.toggle('active',b.dataset.cal===ct); });
 }
 
+let _tickerSig=null,_tickerDateStr='',_tickerDateKey='';
 function updateTicker(){
+    const dNow=new Date(); const dk=`${dNow.getFullYear()}-${dNow.getMonth()}-${dNow.getDate()}`;
+    if(dk!==_tickerDateKey){ _tickerDateKey=dk; _tickerDateStr=dNow.toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long'}); }
+    const t=$('ticker-track'); if(!t) return;
+    const sig=`${S.city}|${S.country}|${nextEventString}|${dk}`;
+    if(sig===_tickerSig){ const c=$('ticker-countdown'); if(c){ c.textContent=marqueeCountdown?`⏳ ${marqueeCountdown}`:''; return; } }
+    _tickerSig=sig;
     const parts=[];
     if(S.city) parts.push(`<span class="ticker-item">📍 ${escHtml(S.city)}, ${escHtml(S.country)}</span>`);
-    if(marqueeCountdown) parts.push(`<span class="ticker-item">⏳ ${escHtml(marqueeCountdown)}</span>`);
+    parts.push(`<span class="ticker-item" id="ticker-countdown">⏳ ${escHtml(marqueeCountdown)}</span>`);
     if(nextEventString) parts.push(`<span class="ticker-item">🌙 ${escHtml(nextEventString)}</span>`);
-    parts.push(`<span class="ticker-item">📅 ${new Date().toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long'})}</span>`);
-    const t=$('ticker-track'); if(t) t.innerHTML=parts.join('');
+    parts.push(`<span class="ticker-item">📅 ${_tickerDateStr}</span>`);
+    t.innerHTML=parts.join('');
 }
 
 function fmtT(ts){
@@ -1026,7 +1037,7 @@ function initInspiration() {
     $('insp-ar').textContent=ins.ar; $('insp-en').textContent=ins.en; $('insp-ref').textContent=ins.ref;
 }
 
-async function refreshAll(){ updateMonthYear(); populateDays(); initInspiration(); await fetchDaily(); await fetchMonthly(); calcEvents(); updateTicker(); }
+async function refreshAll(){ updateMonthYear(); populateDays(); initInspiration(); await Promise.all([fetchDaily(),fetchMonthly()]); calcEvents(); updateTicker(); }
 
 async function fetchDaily(){
     const{city,country,state,method}=S; const ld=$('daily-loading'), ldd=$('daily-loaded');
@@ -1052,14 +1063,18 @@ async function fetchDaily(){
     ld.classList.add('hidden'); ldd.classList.remove('hidden'); startCountdown(timings,meta.timezone);
 }
 
+let _tzFmt=null,_tzFmtZone='';
+function tzFormatter(tz){
+    if(!_tzFmt||_tzFmtZone!==tz){ _tzFmt=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hour12:false}); _tzFmtZone=tz; }
+    return _tzFmt;
+}
 let prayerScheduleTimeouts=[];
 function clearPrayerSchedule(){ prayerScheduleTimeouts.forEach(id=>clearTimeout(id)); prayerScheduleTimeouts=[]; }
 function schedulePrayerNotifications(timings,timezone){
     clearPrayerSchedule(); const prayerKeys=['Fajr','Dhuhr','Asr','Maghrib','Isha'];
     prayerKeys.forEach(key=>{
         const [ph,pm]=timings[key].split(' ')[0].split(':').map(Number); const now=new Date();
-        const opts={timeZone:timezone,year:'numeric',month:'numeric',day:'numeric',hour12:false,hour:'numeric',minute:'numeric',second:'numeric'};
-        const parts=new Intl.DateTimeFormat('en-US',opts).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
+        const parts=tzFormatter(timezone).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
         const local=new Date(g('year'),g('month')-1,g('day'),ph,pm,0,0);
         const pseudoNow=new Date(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'));
         let msUntil=local-pseudoNow; if(msUntil<-60000)msUntil+=86400000; if(msUntil<0)msUntil=0;
@@ -1074,9 +1089,10 @@ function startCountdown(timings,timezone){
     const keys=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha']; const pad=n=>String(n).padStart(2,'0');
     const fmt=ms=>{const h=Math.floor(ms/3600000);const m=Math.floor((ms%3600000)/60000);const s=Math.floor((ms%60000)/1000);return `${pad(h)}:${pad(m)}:${pad(s)}`;};
     
+    let lastClockLabel='';
     const tick=()=>{
-        const now=new Date(); const opts={timeZone:timezone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hour12:false};
-        const parts=new Intl.DateTimeFormat('en-US',opts).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
+        const now=new Date();
+        const parts=tzFormatter(timezone).formatToParts(now); const g=t=>parseInt(parts.find(p=>p.type===t).value);
         const local=new Date(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'));
         const tzKey=`${g('year')}-${g('month')}-${g('day')}`;
         if(prayerDateKey&&tzKey!==prayerDateKey){
@@ -1085,7 +1101,8 @@ function startCountdown(timings,timezone){
         }
         if(!prayerDateKey) prayerDateKey=tzKey;
         const h=local.getHours(), m=local.getMinutes(); const clk=$('big-clock');
-        if(clk) clk.innerHTML=`${pad(h%12||12)}:${pad(m)}<span class="ampm">${h>=12?'PM':'AM'}</span>`;
+        const clkLabel=`${pad(h%12||12)}:${pad(m)}<span class="ampm">${h>=12?'PM':'AM'}</span>`;
+        if(clk&&clkLabel!==lastClockLabel){ clk.innerHTML=clkLabel; lastClockLabel=clkLabel; }
         
         const pObjs=keys.map(k=>{ const [ph,pm]=timings[k].split(' ')[0].split(':').map(Number); const d=new Date(local); d.setHours(ph,pm,0,0); return{key:k,date:d}; });
         let next=pObjs.find(p=>p.date>local);
@@ -1170,7 +1187,7 @@ async function fireNotification(prayerName,isTest=false){
     }
     showPcPopup(prayerName,timeStr);
     if(S.usePopup) {
-        const modal=$('alarm-modal'); $('modal-prayer-name').textContent=prayerName; $('modal-prayer-time').textContent=isTest?'Test Alert':`Time for ${prayerName}`; modal.classList.add('show');
+        const modal=$('alarm-modal'); $('modal-prayer-name').textContent=prayerName; $('modal-prayer-time').textContent=isTest?'Test Alert':`Time for ${prayerName}`; modal.classList.add('show'); const db=$('dismiss-alarm-btn'); if(db&&db.focus)db.focus();
     }
     if(S.playAdhan||isTest) playAdhanTone();
 }
@@ -1196,9 +1213,26 @@ function printSchedule(){
     try{ window.focus(); window.print(); }catch(e){}
 }
 
-function downloadExcel(){
+let _xlsxLoading=null;
+function ensureXLSX(){
+    if(typeof XLSX!=='undefined') return Promise.resolve(true);
+    if(_xlsxLoading) return _xlsxLoading;
+    _xlsxLoading=new Promise(resolve=>{
+        try{
+            const s=document.createElement('script');
+            s.src='https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';
+            s.integrity='sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL';
+            s.crossOrigin='anonymous';
+            s.onload=()=>resolve(typeof XLSX!=='undefined');
+            s.onerror=()=>{ _xlsxLoading=null; resolve(false); };
+            (document.head||document.documentElement).appendChild(s);
+        }catch(e){ _xlsxLoading=null; resolve(false); }
+    });
+    return _xlsxLoading;
+}
+async function downloadExcel(){
     if(!currentPrayerData||!currentPrayerData.length){ alert('No schedule loaded. Load a location first.'); return; }
-    if(typeof XLSX==='undefined'){ alert('Excel library failed to load. Check your connection.'); return; }
+    if(!await ensureXLSX()){ alert('Excel library failed to load. Check your connection.'); return; }
     const clean=t=>String(t||'').split(' ')[0];
     const excelData=currentPrayerData.map(d=>{
         const tm=d.timings||{};
@@ -1411,7 +1445,7 @@ function startQiblaMap(){
 }
 
 function startQiblaCompass(){
-    showQiblaState('compass'); const canvas=$('qibla-compass-canvas'); const ctx=canvas.getContext('2d'); let currentCompassHeading=0;
+    showQiblaState('compass'); const canvas=$('qibla-compass-canvas'); const ctx=canvas.getContext('2d'); let currentCompassHeading=0; let cmpStatus='';
     const handler = e => { let h = null; if (e.webkitCompassHeading != null) h = e.webkitCompassHeading; else if (e.alpha != null) h = 360 - e.alpha; if (h != null) qiblaData.deviceHeading = h; };
     window.addEventListener('deviceorientation', handler, true); qiblaData.orientHandler = handler;
     if ('ondeviceorientationabsolute' in window) { const absHandler = e => { if (e.alpha != null) qiblaData.deviceHeading = 360 - e.alpha; }; window.addEventListener('deviceorientationabsolute', absHandler, true); qiblaData.orientAbsHandler = absHandler; }
@@ -1425,7 +1459,7 @@ function startQiblaCompass(){
         for (let i = 0; i < 360; i += 15) { const main = i % 90 === 0; const a = i * Math.PI / 180; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r - (main ? 15 : 8)), Math.sin(a) * (r - (main ? 15 : 8))); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineWidth = main ? 3 : 1; ctx.strokeStyle = main ? '#c9a84c' : 'rgba(201,168,76,0.5)'; ctx.stroke(); }
         ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('N', 0, -r + 28); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillText('S', 0, r - 28); ctx.fillText('E', r - 28, 0); ctx.fillText('W', -r + 28, 0);
         const qRad = qiblaData.bearing * Math.PI / 180; const dQ = Math.abs((currentCompassHeading - qiblaData.bearing + 360) % 360); const aligned = dQ < 5 || dQ > 355;
-        if (aligned) { ctx.beginPath(); ctx.arc(0, 0, r + 8, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.strokeStyle = '#22c55e'; ctx.stroke(); $('qibla-compass-status').innerHTML = '<span style="color:var(--em-light);font-weight:700;">Facing Qibla!</span>'; } else { $('qibla-compass-status').textContent = 'Rotate device.'; }
+        if (aligned) { ctx.beginPath(); ctx.arc(0, 0, r + 8, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.strokeStyle = '#22c55e'; ctx.stroke(); if(cmpStatus!=='aligned'){ cmpStatus='aligned'; $('qibla-compass-status').innerHTML = '<span style="color:var(--em-light);font-weight:700;">Facing Qibla!</span>'; } } else if(cmpStatus!=='rotate'){ cmpStatus='rotate'; $('qibla-compass-status').textContent = 'Rotate device.'; }
         ctx.save(); ctx.rotate(qRad); ctx.beginPath(); ctx.moveTo(0, -r - 10); ctx.lineTo(15, -r + 20); ctx.lineTo(-15, -r + 20); ctx.closePath(); ctx.fillStyle = aligned ? '#4ade80' : '#c9a84c'; ctx.fill(); ctx.font = '32px Arial'; ctx.fillText('🕋', 0, -r + 45); ctx.restore();
         ctx.beginPath(); ctx.arc(0, 0, 6, 0, 2 * Math.PI); ctx.fillStyle = '#c9a84c'; ctx.fill(); ctx.restore();
         if (qiblaData.mode === 'compass') qiblaData.animFrame = requestAnimationFrame(drawCompass);
@@ -1443,14 +1477,15 @@ function stopQiblaCompass() {
 function startQiblaCamera() {
     showQiblaState('camera'); const video = $('qibla-video'); const leftArrow = $('qibla-dir-left'); const rightArrow = $('qibla-dir-right'); const kaaba = $('qibla-ar-kaaba-fixed'); const status = $('qibla-ar-status');
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(stream => { if(qiblaData.mode!=='camera'){ stream.getTracks().forEach(t=>t.stop()); return; } qiblaData.videoStream = stream; video.srcObject = stream; }).catch(() => { if(qiblaData.mode==='camera') status.textContent = 'Camera denied.'; });
-    qiblaData.smoothedHeading = null;
+    qiblaData.smoothedHeading = null; let arState='';
     const handler = e => { let h = null; if (e.webkitCompassHeading != null) h = e.webkitCompassHeading; else if (e.alpha != null) h = 360 - e.alpha; if (h != null) qiblaData.deviceHeading = h; };
     window.addEventListener('deviceorientation', handler, true); qiblaData.orientHandler = handler;
     function loop() {
         if (qiblaData.deviceHeading !== null && qiblaData.bearing !== null) {
             let raw = qiblaData.deviceHeading; if (qiblaData.smoothedHeading === null) { qiblaData.smoothedHeading = raw; } else { let sDiff = raw - qiblaData.smoothedHeading; if (sDiff > 180) sDiff -= 360; if (sDiff < -180) sDiff += 360; qiblaData.smoothedHeading += sDiff * 0.15; qiblaData.smoothedHeading = (qiblaData.smoothedHeading + 360) % 360; }
             const h = qiblaData.smoothedHeading; const b = qiblaData.bearing; let diff = b - h; if (diff > 180) diff -= 360; if (diff < -180) diff += 360; const TOLERANCE = 12;
-            if (Math.abs(diff) <= TOLERANCE) { leftArrow.classList.remove('visible'); rightArrow.classList.remove('visible'); kaaba.classList.add('aligned'); status.innerHTML = '<span style="color:var(--em-light);font-weight:700;">Facing Qibla!</span>'; } else { kaaba.classList.remove('aligned'); status.textContent = 'Rotate phone.'; if (diff > 0) { rightArrow.classList.add('visible'); leftArrow.classList.remove('visible'); } else { leftArrow.classList.add('visible'); rightArrow.classList.remove('visible'); } }
+            const arNext = Math.abs(diff) <= TOLERANCE ? 'aligned' : (diff > 0 ? 'right' : 'left');
+            if (arNext !== arState) { arState = arNext; leftArrow.classList.toggle('visible', arNext==='left'); rightArrow.classList.toggle('visible', arNext==='right'); kaaba.classList.toggle('aligned', arNext==='aligned'); if(arNext==='aligned') status.innerHTML = '<span style="color:var(--em-light);font-weight:700;">Facing Qibla!</span>'; else status.textContent = 'Rotate phone.'; }
         }
         if (qiblaData.mode === 'camera') qiblaData.animFrame = requestAnimationFrame(loop);
     }

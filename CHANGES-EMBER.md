@@ -702,3 +702,294 @@ exports, and this section. Pre-fix copies for the negative control
 live outside the tree in `/tmp/pre3` and are not part of the
 deliverable. Git was not committed, pushed, or otherwise touched
 (this workspace copy has no `.git` metadata).
+
+---
+
+# Fourth pass — 2026-12-15 (targeted: performance + accessibility only)
+
+Scope: only the pass-4 themes — measurable waste and controls a
+keyboard/screen-reader user cannot properly reach. Pass 1–3 fixes
+(F/G/H/L) were not redone. Baseline at the start of this pass:
+`node tests/ember-regressions.mjs` reported 157 passed, 0 failed.
+Evidence was gathered before any edit: a DOM-association audit
+(controls with no programmatic name), CDN byte counts, an `Intl`
+construction benchmark, contrast-ratio computation for every
+text/background token pair, and stubbed-sandbox probes counting
+`Intl` constructions, ticker/clock DOM writes, fetch overlap, and
+the network cost of one color-swatch change. No redesign, no new
+features, and no layout/content changes beyond visibility of
+already-present focus indicators. One color token changed for
+contrast (K11, disclosed). No removals: the SheetJS script tag
+moved from the head into a lazy loader with the same SRI hash
+(K4) — the feature and asset are unchanged, only when it loads.
+
+## Fixes in index.html
+
+- **K1. Most form controls had no accessible name.** Audit probe:
+  22 of 27 `select`/`input` controls were unnamed — labels sat next
+  to selects without `for`, the header Favorites select had no label
+  at all, and the 10 color-swatch inputs had neither `id` nor any
+  name. Added `for=` to the 11 labels (Month, Year, From/To Day,
+  monthly Favorites, Saved Locations, Country, State, City, Method,
+  Calendar Display), `aria-label="Favorites"` to the header select,
+  and an `aria-label` (visible label text + "color") to each swatch.
+  Post-fix audit: 0 unnamed in both files. No visual change.
+- **K2. Keyboard focus was invisible on toggles and the header
+  Favorites select.** The five checkbox toggles hide their real
+  input (`opacity:0; width:0; height:0`) with no `:focus-visible`
+  style on the visible track/knob, and `.fav-mini` set
+  `outline:none` with no replacement. Added `:focus-visible`
+  outlines (gold, offset) for `.tog`, `.nmc-toggle-wrap`, and
+  `.fav-mini`. The selects/inputs already recolor their border on
+  `:focus`, so they were left alone.
+- **K3. Infinite animations ignored reduced-motion.** Only `.spin`
+  was exempted. The 55s ticker scroll, alarm/popup sway, GPS pulse,
+  auto-blink, AR arrow/kaaba pulses, and entrance animations all ran
+  regardless, and the ticker had no pause control. The existing
+  `prefers-reduced-motion` block now disables all of them (and
+  smooth scrolling). No change for other users.
+- **K4. SheetJS (944,491 bytes, measured) blocked first paint on
+  every load but is only used by the Excel button.** Removed the
+  synchronous head script; `downloadExcel()` is now `async` and
+  awaits `ensureXLSX()`, which injects the same pinned URL with the
+  same SRI hash (`sha384-QCId…`) and `crossorigin` on first use,
+  dedupes concurrent calls, and resolves `false` on error so the
+  existing "failed to load" alert path is preserved (pinned
+  functionally). The pass-1 "XLSX guard" check and the pass-3 H4
+  SRI count were updated to the loader form (see Tests).
+- **K5. Leaflet JS (147,171 bytes) was parser-blocking; the font
+  CDN actually serving files had no preconnect.** Leaflet's script
+  now carries `defer` (it is only touched inside Qibla flows, after
+  `DOMContentLoaded`, and the G6 missing-library guard is retained;
+  its 14,806-byte CSS stays blocking to avoid map layout jump).
+  Added `<link rel="preconnect" href="https://fonts.gstatic.com"
+  crossorigin>` next to the existing `fonts.googleapis.com` hint.
+- **K6. Daily and monthly prayer fetches ran sequentially.**
+  Sandbox probe with 120ms-delayed stubs: `refreshAll()` took
+  ~298ms (120 + 120 + overhead) because `await fetchDaily()` ran
+  before `fetchMonthly()` started, although the two are independent.
+  They now run under one `Promise.all`; pinned by a deferred-stub
+  test proving both requests are in flight before either resolves.
+- **K7. The one-second tick rebuilt formatters and DOM every
+  second.** Probe: one `startCountdown` constructed 6
+  `Intl.DateTimeFormat` objects (5 scheduling + 1 tick) and wrote
+  ticker and clock `innerHTML` each tick; `updateTicker()` also
+  rebuilt its date string via `toLocaleDateString` every second.
+  Node benchmark: construct+format 204ms/2000 vs reuse 16ms/2000.
+  Fixes: a per-timezone cached formatter (`tzFormatter`) shared by
+  the tick and the scheduler; the ticker date string cached per
+  day; the big clock written only when its HH:MM label changes
+  (was every tick); and the ticker now rebuilds its `innerHTML`
+  only when city/country/next-event/date change — per-second
+  updates set `textContent` on the `#ticker-countdown` span (the
+  full-rebuild path still escapes via `escHtml`, and a missing
+  span falls back to rebuild, covering `fetchDaily()`'s direct
+  ticker write). Compass/AR rAF loops also no longer rewrite their
+  status line or flip classes every frame — writes happen only on
+  aligned/rotate and left/right/aligned state changes. (The
+  per-second prayer-badge span recreation remains; see
+  found-not-fixed.)
+- **K8. One color-swatch tweak fired a full save + refetch**
+  (resolves pass-2 N17). Probe: a single swatch `change` invoked
+  `saveSettings()` — "Saved" flash on the Save button, a
+  `refreshAll()` (daily + monthly + events fetches with a real
+  city), and silent capture of any unsaved select edits (the same
+  side effect G12 removed from the notification-denial path; with
+  an empty city input the probe persisted `city:''`). The swatch
+  `change` handler and the Clear Colors button now persist `S`
+  directly via `safeSetItem` (the theme toggle already did exactly
+  this). Colors still apply live on `input`; the N5 save model for
+  selects is untouched.
+- **K9. Modals were unnamed divs that never took focus.** The
+  alarm and location-confirm overlays now carry `role="dialog"`,
+  `aria-modal="true"`, and a label (`aria-labelledby` prayer name /
+  `aria-label` Confirm location), and opening either moves focus
+  to its primary control (Dismiss / Edit). Pinned functionally via
+  the sandbox `focus()` stub.
+- **K10. The active nav tab was visual-only.** Added
+  `aria-current="page"` to the default Daily button and synced it
+  in the one tab-switch handler that toggles `.active`
+  (`switchTab()` routes through the same click).
+- **K11. Dark-theme nav labels failed contrast.** Computed:
+  `--nav-dim #64748b` on `--bg #232736` = **3.12:1** for the 0.62rem
+  inactive nav labels (AA needs 4.5:1). Dark `--nav-dim` is now
+  `#94a3b8` (the existing `--text-3`, 5.79:1 on the same bg). Every
+  other token pair already passes (lowest remaining: light
+  `--text-3` on `--bg` at 4.55:1); the light token is unchanged.
+
+## Fixes in the legacy file (`Islamic Dashboard.html`)
+
+Same defect classes, smallest forms; this file's script is pinned
+statically, not executed in the sandbox (as in passes 1–3).
+
+- **M1. Labels unassociated (10 of 11 controls unnamed).** Added
+  `for=` to the 9 labels (Country, State, City, Calendar, Method,
+  Month, Year, Start, End — the bilingual `data-key` elements keep
+  their runtime text swapping) and `aria-label="Favorite city"` to
+  the favorites select, which had no label element at all.
+- **M2. Icon-only buttons named only by `title`.** Added
+  `aria-label` to Save/Delete favorite (mirroring the canonical
+  names) and to the notification button, whose `title` is rewritten
+  by `checkNotificationPermission()` for four permission states —
+  each of those four sites now sets the matching `aria-label` too,
+  so the name cannot go stale.
+- **M3. No reduced-motion handling at all.** Added a block
+  disabling the infinite `animate-bounce-slight` (alarm box),
+  `animate-pulse`, and `animate-spin` utilities under
+  `prefers-reduced-motion`.
+- **M4. Same head waste as K5.** SheetJS (sync, 944KB) now carries
+  `defer` (lazy-loading was not used here because this file's
+  script is never executed by the harness — defer is the
+  statically verifiable form), and both font preconnects
+  (`fonts.googleapis.com`, `fonts.gstatic.com` crossorigin) were
+  added; there were none. The Tailwind runtime script stays
+  synchronous: deferring it would break the initial layout (it
+  generates the page's CSS) — see found-not-fixed.
+- **M5. Legacy tick constructed an `Intl` formatter and a locale
+  time string every second.** The formatter is now built once per
+  `startCountdown` (`dayFormatter`, same options) and the clock
+  text is formatted from the already-computed local parts
+  (output verified identical to the `en-US` sample:
+  `1:05:09 PM` / `12:05:09 AM`).
+- **M6. Alarm modal unnamed and unfocused.** Added
+  `role="dialog" aria-modal="true" aria-labelledby="modal-prayer-name"`
+  and focus the Dismiss button when `showNotification()` unhides it.
+
+## Tests and exact results (fourth pass)
+
+No build command exists in this tree (unchanged), so the checks
+below are the verification. All run on this machine
+(Node v24.21.0, Python 3.14.4):
+
+- `node tests/ember-regressions.mjs` (from `Islamic-Dashboard/`):
+  **`188 passed, 0 failed (188 checks)`**, exit 0. That is the
+  original 157 plus 31 new: 21 static (K1 label/swatch/top-select
+  associations, K2 focus styles, K3/M3 reduced-motion, K4 loader +
+  SRI, K5/M4 defer + preconnects, K6 parallel form, K7 formatter/
+  ticker/clock/compass guards, K8 direct persist, K9/M6 dialog
+  semantics + focus calls, K10 aria-current, K11 token, M1/M2
+  names, M5 hoist) and 10 functional in the stubbed `vm` sandbox
+  (K6 deferred-fetch overlap, K8 color change persists with zero
+  fetches and keeps the in-memory city, K7 exactly one formatter
+  construction across two `startCountdown` calls + scheduling and
+  the ticker span path, K9 focus on both modals, K4 Excel alert
+  when the library cannot load). Two pre-existing checks were
+  updated in place for K4's relocation: the pass-1 XLSX-guard
+  check now matches the loader's `typeof XLSX!=='undefined'`, and
+  H4's SRI tag count is 2 (Leaflet CSS+JS) plus the loader's
+  `s.integrity=` assignment — the pinned hashes themselves are
+  unchanged. Harness support added: `focus()`/`removeAttribute()`
+  stubs and `refreshAll`/`startCountdown`/`updateTicker`/
+  `initColorCustomizer`/`firstTime` exports; the two
+  `downloadExcel` calls now `await` the async function.
+- Negative control: the extended suite run against pre-fix copies
+  in `/tmp/pre4neg` (alternate tree via symlinked test/README):
+  every Pass-4 static check fails there, as do the updated
+  XLSX-guard and H4 checks and the K6 overlap check — 24 failures
+  — after which the run hangs at the K6 `await pending` and exits
+  13 (unsettled top-level await): pre-fix sequential
+  `refreshAll()` never starts the monthly fetch until daily
+  resolves, and the deferred monthly stub is then never resolved
+  by the test. The remaining 9 functional checks are unreached on
+  the old tree; their static counterparts fail there too.
+- `node --check` on each extracted inline script: canonical main
+  script OK; legacy Tailwind-config script OK; legacy main script
+  OK (3/3).
+- HTML tag-balance parse (Python `html.parser`): both files
+  balanced, 0 errors, 0 unclosed elements.
+- Post-fix association audit (same probe as pre-fix): canonical
+  unnamed controls 22 → **0**, legacy 10 → **0**; textless buttons
+  without a name: none in either file.
+- Serve smoke test (Python `http.server`, ephemeral port, then
+  shut down): `GET /index.html` 200 (142142 bytes),
+  `GET /Islamic%20Dashboard.html` 200 (94430 bytes),
+  `GET /tests/ember-regressions.mjs` 200 (42342 bytes),
+  `GET /README.md` 200 (2503 bytes). Static serving only.
+- Secret-pattern scan (api-key/password/secret/private-key
+  assignments) across both HTML files, README, and tests: no
+  matches. Machine `df`/quota note: creating the negative-control
+  copies initially hit the user disk quota; the prior passes'
+  `/tmp/pre3`, `/tmp/secondpass-prefix`, and `/tmp/clean3` temp
+  trees were deleted to free it (they were never deliverables),
+  and `/tmp/pre4neg` was removed after this pass for the same
+  reason.
+
+## Found, not fixed (fourth pass)
+
+- **Per-second badge/timer-span recreation remains (both
+  files).** The canonical tick still removes and recreates the
+  next/previous prayer badge spans each second, and the legacy
+  tick recreates its timer spans likewise. K7 took the formatter,
+  ticker-reparse, date-string, and clock writes; rewriting the
+  highlight render risks the next/past styling with no browser
+  here to verify it, and the remaining cost is two small span
+  swaps per second. Recorded rather than padded.
+- **Modals have focus-on-open but no trap, return-focus, or Esc
+  (both files).** Tabbing can still leave the dialog and focus is
+  not restored to the invoker on close. A correct trap is new
+  interaction code that needs a real browser/DOM to land safely;
+  naming + initial focus (K9/M6) is the verifiable minimum.
+- **Leaflet is deferred, not lazy-loaded (canonical).** 147KB now
+  downloads and parses after parsing instead of blocking it, but
+  sessions that never open Qibla still pay the download (usually
+  HTTP-cached). True lazy loading needs async restructuring of
+  the G6/G7-guarded map-init timer sequence — disproportionate
+  risk next to the SheetJS lazy-load (86% of the head bytes).
+- **Legacy Tailwind runtime stays synchronous (M4 note).** It
+  generates the stylesheet the first paint depends on; deferring
+  or replacing it is a redesign of the non-canonical file (see
+  N1), out of this pass's scope. Legacy SheetJS likewise got
+  `defer` only, not the canonical lazy loader, because its script
+  is not harness-executed.
+- **Scroll-header handler writes attributes on every scroll event
+  (canonical).** `onScrollHeader` toggles classes and sets
+  `aria-hidden` even when the state hasn't changed. Scroll bursts
+  are brief and the writes are cheap native calls; a state guard
+  would be unverifiable-without-browser churn for negligible gain.
+- **`appearance:none` selects show no dropdown chevron
+  (canonical).** The controls are fully operable (pointer cursor,
+  keyboard, associated labels after K1); adding a chevron glyph is
+  visual design, left alone.
+- Pass-2 N17 is **resolved** by K8. Pass-1 N11's ticker waste is
+  narrowed by K7 (per-second `innerHTML` reparse → span
+  `textContent`; date reformatting eliminated) with the badge
+  remainder noted above. All other N-items carry over unchanged,
+  including N19 (install prompt still cannot fire — no manifest
+  or service worker; adding them remains new-feature territory).
+
+## Unverified (fourth pass, plainly)
+
+- **Still no browser or device run.** `defer`/lazy-load timing,
+  focus movement and `:focus-visible` rendering, reduced-motion
+  enforcement, ticker span updates in a real DOM, compass/AR
+  write-guards under `requestAnimationFrame`, and Leaflet under
+  `defer` were verified by sandbox/static pins and code-path
+  reasoning, not observed in a browser. Screen-reader naming is
+  verified by association audit (label `for`/`aria-label`
+  presence), not listened to.
+- Contrast ratios are computed from the CSS tokens (WCAG relative
+  luminance formula), not measured from rendered pixels.
+- The generated `.xlsx` was again verified only through the XLSX
+  stub (rows/filename/alert paths), not opened in a spreadsheet
+  app. No live third-party calls beyond the CDN size probes
+  (SheetJS, Leaflet JS/CSS) were made this pass.
+- First- through third-pass unverified items carry over unchanged.
+
+## Removals disclosure (fourth pass)
+
+None from the tree's behavior: no files, features, UI content, or
+settings were deleted from either HTML file. The SheetJS head
+`<script>` tag was relocated into the `ensureXLSX()` lazy loader
+with its SRI hash intact (K4) — the library still loads, on first
+Excel export instead of every page load. Additions: cached
+`tzFormatter`, ticker signature/date caches and `#ticker-countdown`
+span, `lastClockLabel` guard, compass/AR state guards, modal
+dialog attributes + `aria-current` sync, label/`aria-label`/
+focus-visible/reduced-motion CSS, legacy `dayFormatter` hoist and
+manual clock text, 31 new checks plus harness support, and this
+section. Outside the tree, this pass deleted the earlier passes'
+`/tmp` negative-control copies (`pre3`, `secondpass-prefix`,
+`clean3`, and its own `pre4neg` after use) solely to relieve the
+machine's user disk quota; none were deliverables. Git was not
+committed, pushed, or otherwise touched (this workspace copy has
+no `.git` metadata).

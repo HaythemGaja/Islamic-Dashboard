@@ -31,7 +31,7 @@ check('print button wired', newHtml.includes("$('print-btn')?.addEventListener('
 check('print calls window.print', newHtml.includes('window.print()'));
 check('print month label populated', (newHtml.match(/print-month-label/g) || []).length >= 2);
 check('print loc label populated', (newHtml.match(/print-loc-label/g) || []).length >= 2);
-check('XLSX guard present', newHtml.includes("typeof XLSX==='undefined'"));
+check('XLSX guard present', newHtml.includes("typeof XLSX!=='undefined'"));
 check('loading-blk CSS defined', /\.loading-blk\s*\{/.test(newHtml));
 check('spin CSS defined', /\.spin\s*\{/.test(newHtml) && newHtml.includes('@keyframes spin'));
 check('favicon link present', newHtml.includes('<link rel="icon"'));
@@ -76,7 +76,8 @@ function makeEl() {
       toggle(c, f) { if (f) classes.add(c); else classes.delete(c); },
       contains(c) { return classes.has(c); }
     },
-    addEventListener() {}, appendChild() {}, setAttribute() {},
+    addEventListener() {}, appendChild() {}, setAttribute() {}, removeAttribute() {},
+    focus() { this._focused = true; },
     querySelectorAll: () => [], querySelector: () => null
   };
 }
@@ -140,7 +141,7 @@ const harness = `
   getAudioCtx, fireNotification, printSchedule, downloadExcel,
   loadStates, populateLoc, updateMonthYear, syncUI, startQiblaLocation,
   switchQiblaMode, handleMasterToggle, loadSettings, toggleTheme, fetchTodayHijri,
-  schedulePrayerNotifications, renderTable,
+  schedulePrayerNotifications, renderTable, refreshAll, startCountdown, updateTicker, initColorCustomizer, firstTime,
   getQibla: () => qiblaData,
   getS: () => S,
   setDateVars: (d, m, y) => { CD = d; CM = m; CY = y; },
@@ -257,13 +258,13 @@ if (T) {
     writeFile: (wb, name) => { xlsxName = name; }
   };
   T.setData([]);
-  T.downloadExcel();
+  await T.downloadExcel();
   eq('excel empty-data alert', alerts.length, 1);
   T.setData([{
     date: { readable: '01 Jan 2026', gregorian: { weekday: { en: 'Thursday' } }, hijri: { day: '12', month: { en: 'Rajab' } } },
     timings: { Fajr: '05:00 (X)', Sunrise: '06:30', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:30', Isha: '19:00' }
   }]);
-  T.downloadExcel();
+  await T.downloadExcel();
   eq('excel sheet Fajr cleaned', sheetRows && sheetRows[0].Fajr, '05:00');
   eq('excel sheet Isha', sheetRows && sheetRows[0].Isha, '19:00');
   check(`excel filename (got ${xlsxName})`, typeof xlsxName === 'string' && xlsxName.startsWith('Prayer_Times_Testville_'));
@@ -489,7 +490,7 @@ check('H2 hijri fallback uses Intl umalqura', newHtml.includes('islamic-umalqura
 check('H3 canonical renderTable escapes API strings', newHtml.includes('escHtml(dm)') && newHtml.includes('escHtml(wk)') && newHtml.includes('escHtml(ds)') && newHtml.includes('escHtml(e.gregStr)'));
 check('H3 legacy escapes API strings', oldHtml.includes('function escHtml') && oldHtml.includes('escHtml(weekday)') && oldHtml.includes('escHtml(e.gregorian)'));
 check('H3 legacy minute guards and numeric rebuild', (oldHtml.match(/minute > 59/g) || []).length >= 2 && (oldHtml.match(/String\(minute\)\.padStart\(2, '0'\)/g) || []).length === 2);
-check('H4 canonical SRI on pinned CDN assets', newHtml.includes('sha384-QCIdq2UMVEoSRhR3ZWZwdz2') && newHtml.includes('sha384-sHL9NAb7lN7rfvG5lfHpm643X') && newHtml.includes('sha384-NElt3Op+9NBMCYaef5HxeJmU4X') && (newHtml.match(/integrity="sha384-/g) || []).length === 3);
+check('H4 canonical SRI on pinned CDN assets', newHtml.includes('sha384-QCIdq2UMVEoSRhR3ZWZwdz2') && newHtml.includes('sha384-sHL9NAb7lN7rfvG5lfHpm643X') && newHtml.includes('sha384-NElt3Op+9NBMCYaef5HxeJmU4X') && (newHtml.match(/integrity="sha384-/g) || []).length === 2 && newHtml.includes("s.integrity='sha384-QCIdq2UMVEoSRhR3ZWZwdz2"));
 check('H4 legacy SRI on SheetJS', oldHtml.includes('sha384-QCIdq2UMVEoSRhR3ZWZwdz2'));
 check('H5 version footer populated', newHtml.includes('vd.textContent=APP_VERSION') && newHtml.includes('ad.textContent=APP_DATE'));
 let readme = ''; try { readme = readFileSync(join(root, 'README.md'), 'utf8'); } catch (e) {}
@@ -545,6 +546,102 @@ if (T) {
 if (T) {
   eq('H5 version displayed', els['app-version-display'] && els['app-version-display'].textContent, '1.5.2');
   eq('H5 date displayed', els['app-date-display'] && els['app-date-display'].textContent, '2026-04-13');
+}
+
+// ---------- Fourth pass (K/M): performance + accessibility checks ----------
+check('K1 canonical label for associations', ['month-select','year-select','start-day-select','end-day-select','monthly-favorites-select','favorites-select','country-select','state-select','city-input','method-select','calendar-type-select'].every(id => newHtml.includes(`for="${id}"`)));
+check('K1 color swatches all named', (newHtml.match(/class="color-swatch"[^>]*aria-label=/g) || []).length === 10);
+check('K1 top favorites select named', newHtml.includes('aria-label="Favorites"'));
+check('K2 toggles and fav-mini have focus-visible styles', newHtml.includes('.tog input:focus-visible + .tok') && newHtml.includes('.nmc-toggle-wrap input:focus-visible + .nmc-track') && newHtml.includes('.fav-mini:focus-visible'));
+check('K3 reduced-motion disables infinite animations', newHtml.includes('.ticker-track,.alarm-icon,.npc-mosque,.qibla-auto-dot') && newHtml.includes('.qibla-ar-dir-arrow.visible,.qibla-ar-kaaba-fixed.aligned,.btn-gps.locating'));
+check('K4 SheetJS lazy loader with SRI', !newHtml.includes('<script src="https://cdn.sheetjs') && newHtml.includes('function ensureXLSX()') && newHtml.includes("s.integrity='sha384-QCIdq2UMVEoSRhR3ZWZwdz2") && newHtml.includes('async function downloadExcel(){'));
+check('K5 Leaflet deferred and gstatic preconnect', /leaflet\.min\.js[^>]*defer/.test(newHtml) && newHtml.includes('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'));
+check('K6 refreshAll fetches in parallel', newHtml.includes('await Promise.all([fetchDaily(),fetchMonthly()]);') && !newHtml.includes('await fetchDaily(); await fetchMonthly();'));
+check('K7 tick avoids per-second formatter and ticker rebuilds', newHtml.includes('function tzFormatter(tz)') && !newHtml.includes("new Intl.DateTimeFormat('en-US',opts)") && newHtml.includes('id="ticker-countdown"') && newHtml.includes('clkLabel!==lastClockLabel'));
+check('K8 color change persists directly without saveSettings', !newHtml.includes("addEventListener('change',saveSettings)") && newHtml.includes("addEventListener('change',()=>{ safeSetItem('islamic_dashboard_settings'") && newHtml.includes("S.customColors[S.theme]={}; safeSetItem("));
+check('K9 modals are labelled dialogs focused on open', newHtml.includes('role="dialog" aria-modal="true" aria-labelledby="modal-prayer-name"') && newHtml.includes('aria-label="Confirm location"') && newHtml.includes('if(db&&db.focus)db.focus()') && newHtml.includes('if(eb&&eb.focus)eb.focus()'));
+check('K10 nav aria-current synced', (newHtml.match(/aria-current="page"/g) || []).length >= 1 && newHtml.includes("btn.setAttribute('aria-current','page')"));
+check('K11 dark nav-dim meets AA on dark bg', /:root \{[^}]*--nav-dim: #94a3b8/.test(newHtml));
+check('K7 compass and AR status writes guarded', newHtml.includes("cmpStatus!=='aligned'") && newHtml.includes("cmpStatus!=='rotate'") && newHtml.includes('arNext !== arState'));
+check('M1 legacy label for associations', ['country-select','state-select','city-input','calendar-type-select','method-select','month-select','year-select','start-day-select','end-day-select'].every(id => oldHtml.includes(`for="${id}"`)));
+check('M1 legacy favorites select named', oldHtml.includes('aria-label="Favorite city"'));
+check('M2 legacy icon buttons named and synced', oldHtml.includes('aria-label="Save favorite"') && oldHtml.includes('aria-label="Delete favorite"') && oldHtml.includes('aria-label="Enable notifications"') && (oldHtml.match(/btn\.setAttribute\('aria-label'/g) || []).length >= 4);
+check('M3 legacy reduced-motion block', oldHtml.includes('@media (prefers-reduced-motion: reduce)') && oldHtml.includes('.animate-bounce-slight, .animate-pulse, .animate-spin'));
+check('M4 legacy SheetJS deferred and font preconnects', /xlsx-0\.20\.1[^>]*defer/.test(oldHtml) && oldHtml.includes('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>') && oldHtml.includes('<link rel="preconnect" href="https://fonts.googleapis.com">'));
+check('M5 legacy tick formatter hoisted, manual clock text', oldHtml.includes('const dayFormatter = new Intl.DateTimeFormat') && !oldHtml.includes("new Intl.DateTimeFormat('en-US', options)") && !oldHtml.includes('toLocaleTimeString') && oldHtml.includes('lh%12||12'));
+check('M6 legacy modal dialog semantics and focus', oldHtml.includes('role="dialog" aria-modal="true" aria-labelledby="modal-prayer-name"') && oldHtml.includes('dismissBtn.focus()'));
+
+// K6: daily and monthly fetches must be in flight together (deferred stubs).
+if (T) {
+  const calls = [];
+  let resolveDaily = null, resolveMonthly = null;
+  sandbox.fetch = (u) => { const s = String(u); calls.push(s);
+    if (s.includes('timingsByCity')) return new Promise(r => { resolveDaily = () => r({ json: async () => ({ code: 200, data: { timings: { Fajr: '05:00', Sunrise: '06:30', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:30', Isha: '19:00' }, date: { readable: 'x', hijri: { day: '6', month: { en: 'Rajab' }, year: '1448' } }, meta: { timezone: 'Africa/Lagos' } } }) }); });
+    if (s.includes('alendarByCity')) return new Promise(r => { resolveMonthly = () => r({ json: async () => ({ code: 200, data: [] }) }); });
+    return Promise.reject(new Error('off'));
+  };
+  T.setS({ city: 'Lagos', country: 'Nigeria', state: '', method: '2', calendarType: 'gregorian', theme: 'dark' });
+  const pending = T.refreshAll();
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
+  check('K6 daily+monthly fetches overlap', calls.some(u => u.includes('timingsByCity')) && calls.some(u => u.includes('alendarByCity')));
+  if (resolveDaily) resolveDaily();
+  if (resolveMonthly) resolveMonthly();
+  await pending;
+}
+// K8: a color-swatch change persists directly — no fetches, no saved-city capture.
+if (T) {
+  const sw = makeEl(); sw.dataset = { var: '--gold' }; sw.value = '#aabbcc'; const handlers = {};
+  sw.addEventListener = (ev, fn) => { handlers[ev] = fn; };
+  const origQSA = sandbox.document.querySelectorAll;
+  sandbox.document.querySelectorAll = (sel) => sel === 'input.color-swatch' ? [sw] : [];
+  let fetchCount = 0; const origFetch = sandbox.fetch;
+  sandbox.fetch = async (...a) => { fetchCount++; return origFetch(...a); };
+  store.delete('islamic_dashboard_settings');
+  T.setS({ city: 'KeepCity', country: 'KeepLand', theme: 'dark', customColors: { dark: { '--gold': '#111111' }, light: {} } });
+  T.initColorCustomizer();
+  if (handlers['input']) handlers['input']({ target: sw });
+  if (handlers['change']) handlers['change']({ target: sw });
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
+  sandbox.fetch = origFetch; sandbox.document.querySelectorAll = origQSA;
+  const savedK8 = JSON.parse(store.get('islamic_dashboard_settings') || '{}');
+  eq('K8 color change persists color', savedK8.customColors && savedK8.customColors.dark && savedK8.customColors.dark['--gold'], '#aabbcc');
+  eq('K8 color change triggers no fetches', fetchCount, 0);
+  eq('K8 color change keeps in-memory city', T.getS().city, 'KeepCity');
+}
+// K7: one tz formatter construction across ticks/schedules; ticker span update path.
+if (T) {
+  const RealDTF = Intl.DateTimeFormat; let constructions = 0;
+  class CountingDTF { constructor(...a) { constructions++; this._f = new RealDTF(...a); } formatToParts(d) { return this._f.formatToParts(d); } }
+  const savedIntl = sandbox.Intl;
+  sandbox.Intl = { DateTimeFormat: CountingDTF };
+  const timingsK7 = { Fajr: '05:00', Sunrise: '06:30', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:30', Isha: '19:00' };
+  T.startCountdown(timingsK7, 'Asia/Tokyo');
+  T.startCountdown(timingsK7, 'Asia/Tokyo');
+  T.schedulePrayerNotifications(timingsK7, 'Asia/Tokyo');
+  sandbox.Intl = savedIntl;
+  eq('K7 tz formatter constructed once across ticks+schedules', constructions, 1);
+  check('K7 ticker rebuild contains countdown span', String(els['ticker-track'].innerHTML).includes('ticker-countdown'));
+  T.updateTicker();
+  check('K7 ticker span-targeted update', String(els['ticker-countdown'].textContent).includes('Next:'));
+}
+// K9: opening either modal moves focus into it.
+if (T) {
+  T.setS({ usePopup: true, notifMuted: false, playAdhan: false });
+  els['dismiss-alarm-btn']._focused = false;
+  await T.fireNotification('Fajr', false);
+  check('K9 alarm modal focuses dismiss button', els['dismiss-alarm-btn']._focused === true);
+  sandbox.fetch = async () => { throw new Error('off'); };
+  els['btn-deny-loc']._focused = false;
+  await T.firstTime();
+  check('K9 location modal focuses Edit button', els['btn-deny-loc']._focused === true);
+}
+// K4: Excel export alerts (does not crash) when SheetJS cannot load.
+if (T) {
+  const alertsK4 = []; sandbox.alert = m => alertsK4.push(m);
+  delete sandbox.XLSX;
+  T.setData([{ date: { readable: 'x' }, timings: { Fajr: '05:00' } }]);
+  await T.downloadExcel();
+  check('K4 Excel export alerts when library unavailable', alertsK4.includes('Excel library failed to load. Check your connection.'));
 }
 
 console.log(`\nember-regressions: ${passed} passed, ${failed} failed (${passed + failed} checks)`);
